@@ -19,6 +19,7 @@ import {
   InstanceSettingSchema,
 } from "@/types/proto/api/instance_service_pb";
 import { useTranslate } from "@/utils/i18n";
+import FnOSSection from "./FnOSSection";
 import ManagedByConfigurationChip from "./ManagedByConfigurationChip";
 import SettingGroup from "./SettingGroup";
 import { SettingList, SettingListItem } from "./SettingList";
@@ -437,6 +438,7 @@ const StorageSection = () => {
           {t("common.save")}
         </Button>
       </div>
+      <FnOSSection />
     </SettingSection>
   );
 };

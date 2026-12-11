@@ -1,17 +1,30 @@
 import { Button, Menu, Spinner, Tooltip } from "@usememos/ui";
 import { uniqBy } from "lodash-es";
-import { CodeXmlIcon, ImageIcon, LinkIcon, MapPinIcon, Maximize2Icon, MicIcon, PaletteIcon, PaperclipIcon, PlusIcon } from "lucide-react";
+import {
+  CodeXmlIcon,
+  HardDriveIcon,
+  ImageIcon,
+  LinkIcon,
+  MapPinIcon,
+  Maximize2Icon,
+  MicIcon,
+  PaletteIcon,
+  PaperclipIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LinkMemoDialog, LocationDialog } from "@/components/MemoMetadata";
 import type { MapPoint } from "@/components/map/types";
 import { useReverseGeocoding } from "@/components/map/useReverseGeocoding";
 import { useDebouncedEffect } from "@/hooks";
+import { useFnOSAvailable } from "@/hooks/useFnOSPhotos";
 import type { MemoRelation } from "@/types/proto/api/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
 import { useFileUpload, useLinkMemo, useLocation } from "../hooks";
 import { useEditorContext, useEditorSelector } from "../state";
 import type { InsertMenuProps } from "../types";
 import type { LocalFile } from "../types/attachment";
+import { FnOSPhotoDialog } from "./FnOSPhotoDialog";
 
 const InsertMenu = (props: InsertMenuProps) => {
   const t = useTranslate();
@@ -21,9 +34,11 @@ const InsertMenu = (props: InsertMenuProps) => {
 
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [fnosDialogOpen, setFnOSDialogOpen] = useState(false);
+  const fnosAvailable = useFnOSAvailable();
   const inlineImageInputRef = useRef<HTMLInputElement>(null);
 
-  const { fileInputRef, selectingFlag, handleFileInputChange, handleUploadClick } = useFileUpload((newFiles: LocalFile[]) => {
+  const { fileInputRef, selectingFlag, handleFileInputChange, handleUploadClick, addFiles } = useFileUpload((newFiles: LocalFile[]) => {
     if (getState().ui.isLoading.saving) return;
     newFiles.forEach((file) => dispatch(actions.addLocalFile(file)));
   });
@@ -126,6 +141,7 @@ const InsertMenu = (props: InsertMenuProps) => {
   const insertItems = [
     { key: "attachment", label: t("editor.insert-menu.add-attachment"), icon: PaperclipIcon, onClick: handleAttachmentUploadClick },
     { key: "inline-image", label: t("editor.insert-menu.insert-image"), icon: ImageIcon, onClick: handleInlineImageUploadClick },
+    ...(fnosAvailable ? [{ key: "fnos", label: "fnOS NAS", icon: HardDriveIcon, onClick: () => setFnOSDialogOpen(true) }] : []),
     ...(props.onDrawingClick
       ? [{ key: "drawing", label: t("editor.insert-menu.drawing"), icon: PaletteIcon, onClick: props.onDrawingClick }]
       : []),
@@ -198,6 +214,15 @@ const InsertMenu = (props: InsertMenuProps) => {
         accept="image/*"
       />
 
+      {fnosAvailable && fnosDialogOpen && (
+        <FnOSPhotoDialog
+          onClose={() => setFnOSDialogOpen(false)}
+          onAdd={(file) => {
+            addFiles([file]);
+            setFnOSDialogOpen(false);
+          }}
+        />
+      )}
       <LinkMemoDialog
         open={linkDialogOpen}
         onOpenChange={setLinkDialogOpen}

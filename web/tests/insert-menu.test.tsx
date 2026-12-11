@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { createInitialState, EditorProvider } from "@/components/MemoEditor/edit/state";
+import { createInitialState, EditorProvider, useEditorSelector } from "@/components/MemoEditor/edit/state";
 import { EditorToolbar } from "@/components/MemoEditor/edit/Toolbar/EditorToolbar";
 import InsertMenu from "@/components/MemoEditor/edit/Toolbar/InsertMenu";
 
@@ -9,6 +10,13 @@ vi.mock("@/utils/i18n", async (importOriginal) => ({
   useTranslate: () => (key: string) => key,
 }));
 vi.mock("@/hooks/useCurrentUser", () => ({ default: () => undefined }));
+const fnos = vi.hoisted(() => ({ available: vi.fn(() => false), directory: vi.fn(), image: vi.fn(), upload: vi.fn() }));
+vi.mock("@/hooks/useFnOSPhotos", () => ({
+  useFnOSAvailable: fnos.available,
+  useFnOSDirectory: fnos.directory,
+  useFnOSImage: fnos.image,
+  uploadFnOSImage: fnos.upload,
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ userGeneralSetting: undefined }) }));
 vi.mock("@/hooks/useSpaceQueries", () => ({ useSpaces: () => ({ data: [] }) }));
 vi.mock("@/contexts/SpaceContext", () => ({ useSpaceContext: () => ({ selectedSpaceName: undefined }) }));
@@ -97,6 +105,69 @@ describe("InsertMenu", () => {
     const image = new File(["image"], "photo.png", { type: "image/png" });
     fireEvent.change(inlineImageInput!, { target: { files: [image] } });
     expect(onInsertImages).toHaveBeenCalledWith([image]);
+  });
+
+  test("adds a photo from fnOS or uploads a local photo to the open NAS folder", async () => {
+    const remote = new File(["image"], "remote.png", { type: "image/png" });
+    const local = new File(["image"], "local.png", { type: "image/png" });
+    fnos.available.mockReturnValue(true);
+    fnos.directory.mockImplementation((path) => ({
+      data: path === "" ? [{ name: "Photos", directory: true }] : [{ name: remote.name, directory: false }],
+    }));
+    fnos.image.mockImplementation((_path, name) => ({ data: name ? remote : undefined }));
+    fnos.upload.mockResolvedValue(local);
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = vi.fn(() => "blob:fnos-photo");
+        static revokeObjectURL = vi.fn();
+      },
+    );
+
+    function DraftFiles() {
+      const files = useEditorSelector((state) => state.localFiles);
+      return <output>{files.map(({ file }) => file.name).join(", ")}</output>;
+    }
+
+    const queryClient = new QueryClient();
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <EditorProvider>
+          <InsertMenu
+            isSaving={false}
+            onLocationChange={vi.fn()}
+            onInsertImages={vi.fn()}
+            onAudioRecorderClick={vi.fn()}
+            sourceMode={richMode}
+          />
+          <DraftFiles />
+        </EditorProvider>
+      </QueryClientProvider>,
+    );
+    const openPhotoFolder = () => {
+      fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "fnOS NAS" }));
+      fireEvent.click(screen.getByRole("button", { name: "Photos" }));
+    };
+    try {
+      openPhotoFolder();
+      fireEvent.click(screen.getByRole("button", { name: remote.name }));
+      expect(screen.getByRole("img", { name: remote.name })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "editor.insert-menu.add-attachment" }));
+      expect(screen.getByRole("status")).toHaveTextContent(remote.name);
+
+      openPhotoFolder();
+      const uploadInput = screen.getByRole("dialog").querySelector('input[type="file"]');
+      expect(uploadInput).toBeTruthy();
+      fireEvent.change(uploadInput!, { target: { files: [local] } });
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`${remote.name}, ${local.name}`));
+      expect(fnos.upload.mock.calls[0]?.[0]).toEqual({ file: local, path: "Photos" });
+    } finally {
+      view.unmount();
+      queryClient.clear();
+      vi.unstubAllGlobals();
+      fnos.available.mockReturnValue(false);
+    }
   });
 
   test("disables insertion controls while saving", () => {

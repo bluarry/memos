@@ -1,0 +1,67 @@
+import { Button, Field, Input, Spinner } from "@usememos/ui";
+import { useState } from "react";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+import { useFnOSConfiguration } from "@/hooks/useFnOSPhotos";
+import { showErrorToast } from "@/lib/toast";
+import { useTranslate } from "@/utils/i18n";
+import SettingGroup from "./SettingGroup";
+
+export default function FnOSSection() {
+  const t = useTranslate();
+  const { config, save } = useFnOSConfiguration();
+  const fieldErrors = useFieldErrors<"url">();
+  const [draft, setDraft] = useState<string>();
+  if (!config.data && !config.isError) return null;
+
+  const address = draft ?? config.data?.url ?? "";
+  return (
+    <SettingGroup title="fnOS NAS" showSeparator>
+      {config.isError ? (
+        <Button variant="neutral" onClick={() => config.refetch()}>
+          {t("common.retry")}
+        </Button>
+      ) : (
+        <form
+          className="grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(address, {
+              onSuccess: (result) => {
+                if ("invalid" in result) fieldErrors.set("url", result.invalid);
+                else setDraft(undefined);
+              },
+              onError: () => showErrorToast(`fnOS · ${t("common.error-occurred")}`),
+            });
+          }}
+        >
+          <Field.Root invalid={Boolean(fieldErrors.errors.url)} disabled={save.isPending}>
+            <Field.Label>WebDAV URL</Field.Label>
+            <Input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://nas.example.test:5006/Photos/Memos/"
+              value={address}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                fieldErrors.clear("url");
+              }}
+            />
+            {fieldErrors.errors.url && <Field.Error match>{fieldErrors.errors.url}</Field.Error>}
+          </Field.Root>
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={save.isPending || address.trim() === config.data?.url}
+              icon={save.isPending ? <Spinner label={t("editor.blocks.loading")} /> : undefined}
+            >
+              {t("common.save")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </SettingGroup>
+  );
+}

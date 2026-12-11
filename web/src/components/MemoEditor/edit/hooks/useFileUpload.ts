@@ -30,6 +30,7 @@ export const useFileUpload = (onFilesSelected: (localFiles: LocalFile[]) => void
   const { createBlobUrl } = useBlobUrls();
   const { userGeneralSetting } = useAuth();
   const saveMediaMetadata = userGeneralSetting?.saveMediaMetadata ?? false;
+  const addFiles = (files: File[]) => onFilesSelected(toLocalFiles(files, { createBlobUrl, saveMediaMetadata }));
 
   const handleFileInputChange = (event?: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(fileInputRef.current?.files || event?.target.files || []);
@@ -37,8 +38,7 @@ export const useFileUpload = (onFilesSelected: (localFiles: LocalFile[]) => void
       return;
     }
     selectingFlagRef.current = true;
-    const localFiles = toLocalFiles(files, { createBlobUrl, saveMediaMetadata });
-    onFilesSelected(localFiles);
+    addFiles(files);
     selectingFlagRef.current = false;
     // Optionally clear input value to allow re-selecting the same file
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -58,6 +58,7 @@ export const useFileUpload = (onFilesSelected: (localFiles: LocalFile[]) => void
     selectingFlag: selectingFlagRef.current,
     handleFileInputChange,
     handleUploadClick,
+    addFiles,
   };
 };
 
