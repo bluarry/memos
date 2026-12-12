@@ -34,7 +34,40 @@ writes it, admits one export at a time (a second request gets `429`), and charge
 `HEAD` runs the same checks and answers with the headers alone. The archive itself is assembled by `server/api`, which
 the server injects as `MemoExporter`; without it the route answers `404`.
 
-## fnOS photo directory
+## fnOS Photos
+
+For a Memos container on fnOS, bind-mount a folder included in the Photos scan list into the container. Use a read-only
+mount such as `/nas-photos`. FnOS Photos search supplies the photo IDs and file paths. Memos reads the original bytes from
+the mount and uses the normal attachment workflow when the memo is saved.
+
+The container's runtime UID and GID need read access to the photo files and traversal access to their directories. Verify
+both using the runtime account. If you configure a different container user, make its Memos data volume writable by that
+account before starting the container.
+
+| Variable | Value |
+| --- | --- |
+| `MEMOS_FNOS_PHOTO_ROOT` | Exact fnOS path of the mounted scan folder, for example `/vol1/1000/Photos` |
+| `MEMOS_FNOS_PHOTO_MOUNT` | Absolute path of that directory in the Memos container, for example `/nas-photos` |
+| `MEMOS_FNOS_UPLOAD_DIR` | Optional existing subdirectory relative to the photo mount, for example `Memos`. Leave unset for read-only access |
+| `MEMOS_FNOS_CLI_PATH` | Absolute path to the native `fnos-cli` executable in the Memos container |
+| `MEMOS_FNOS_CLI_PROFILE` | Profile authorized for Photos on this NAS, default `memos` |
+| `MEMOS_FNOS_MEMOS_USER_ID` | Optional Memos user ID. Instance administrators have access by default |
+| `MEMOS_FNOS_TLS_INSECURE` | Set to `true` to allow the CLI to connect to a trusted NAS with a self-signed certificate |
+
+Use a runtime compatible with the official CLI executable. Authorize the CLI profile in the Memos runtime under the Memos
+process user so it can use its own session storage. For an isolated test container, the CLI documents file-backed session
+storage as an option. In **Settings → Storage → fnOS NAS**, save the management URL, for example
+`https://nas.example.test:5667/`. **＋ → fnOS NAS** opens the mounted scan folder. Search uses the native Photos catalogue
+and shows up to 200 matching images from the configured folder. The picker supports JPEG, PNG, GIF, WebP, HEIC, HEIF and
+AVIF originals up to 32 MiB. Preview of HEIC and HEIF depends on browser support.
+
+To enable **Upload file**, additionally bind-mount the dedicated NAS subdirectory read-write at its matching path inside
+the photo mount, for example `/nas-photos/Memos`, and set `MEMOS_FNOS_UPLOAD_DIR=Memos`. Give the container user write
+access to that subdirectory. Every upload goes to this destination, regardless of the folder open in the picker. Memos
+saves the original with a content hash in its filename and attaches a copy to the draft. The photo appears in the picker
+by folder immediately and in the fnOS Photos catalogue after the NAS indexes it.
+
+### WebDAV directory
 
 In fnOS, enable WebDAV under **Settings → File Sharing Protocols**. Give a dedicated NAS user read and write access to a
 folder included in fnOS Photos' scan folders. Set the following environment variables and restart Memos.

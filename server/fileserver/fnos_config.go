@@ -25,15 +25,25 @@ type fnosConfiguration struct {
 	root      *url.URL
 	filename  string
 	library   fnosLibrary
+	native    *fnosNativePhotos
 	transfers *semaphore.Weighted
 }
 
 type fnosAddress struct {
-	URL string `json:"url"`
+	URL    string `json:"url"`
+	Source string `json:"source,omitempty"`
 }
 
 // RegisterFnOSRoutes exposes fnOS configuration and photos to authorized users.
 func (s *FileServerService) RegisterFnOSRoutes(mux *http.ServeMux) error {
+	native, err := configureFnOSNativePhotos()
+	if err != nil {
+		return err
+	}
+	return s.registerFnOSRoutes(mux, native)
+}
+
+func (s *FileServerService) registerFnOSRoutes(mux *http.ServeMux, native *fnosNativePhotos) error {
 	username, password := os.Getenv("MEMOS_FNOS_WEBDAV_USERNAME"), os.Getenv("MEMOS_FNOS_WEBDAV_PASSWORD")
 	if (username == "") != (password == "") || strings.Contains(username, ":") {
 		return errors.New("MEMOS_FNOS_WEBDAV_USERNAME and MEMOS_FNOS_WEBDAV_PASSWORD must be set")
@@ -48,6 +58,7 @@ func (s *FileServerService) RegisterFnOSRoutes(mux *http.ServeMux) error {
 	}
 	config := &fnosConfiguration{
 		filename:  filepath.Join(s.Profile.Data, "fnos-webdav-url"),
+		native:    native,
 		transfers: semaphore.NewWeighted(3),
 		library: fnosLibrary{username: username, password: password, client: &http.Client{
 			Timeout: fnosRequestBudget,
@@ -56,16 +67,29 @@ func (s *FileServerService) RegisterFnOSRoutes(mux *http.ServeMux) error {
 			},
 		}},
 	}
+	if native != nil {
+		config.filename = filepath.Join(s.Profile.Data, "fnos-photos-url")
+	}
 	stored, err := os.ReadFile(config.filename)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return errors.Wrap(err, "failed to read fnOS WebDAV address")
+		return errors.Wrap(err, "failed to read fnOS address")
 	}
-	config.root, err = parseFnOSAddress(string(stored))
+	config.root, err = parseFnOSAddress(string(stored), native != nil)
 	if err != nil {
-		return errors.Wrap(err, "invalid saved fnOS WebDAV address")
+		return errors.Wrap(err, "invalid saved fnOS address")
 	}
 	mux.Handle("GET "+fnosRoute+"/config", s.withFnOSUser(0, config.get))
 	mux.Handle("PUT "+fnosRoute+"/config", s.withFnOSUser(0, config.save))
+	if native != nil {
+		mux.Handle("GET "+fnosRoute+"/status", s.withFnOSUser(int32(userID), config.status))
+		mux.Handle("GET "+fnosRoute+"/entries", s.withFnOSUser(int32(userID), config.withTransfer(native.list)))
+		mux.Handle("GET "+fnosRoute+"/search", s.withFnOSUser(int32(userID), config.withTransfer(native.search)))
+		mux.Handle("GET "+fnosRoute+"/image", s.withFnOSUser(int32(userID), config.withTransfer(native.image)))
+		if native.uploadDir != "" {
+			mux.Handle("PUT "+fnosRoute+"/image", s.withFnOSUser(int32(userID), config.withTransfer(native.upload)))
+		}
+		return nil
+	}
 	if username == "" {
 		return nil
 	}
@@ -89,12 +113,18 @@ func (s *FileServerService) withFnOSUser(userID int32, handler httphandler.Func)
 }
 
 func (c *fnosConfiguration) get(w http.ResponseWriter, _ *http.Request) error {
-	return httphandler.JSON(w, http.StatusOK, fnosAddress{URL: fnosAddressString(c.readRoot())})
+	return httphandler.JSON(w, http.StatusOK, c.address(c.readRoot()))
 }
 
 func (c *fnosConfiguration) status(w http.ResponseWriter, _ *http.Request) error {
 	if c.readRoot() == nil {
 		return fnosNotConfigured()
+	}
+	if c.native != nil {
+		if c.native.uploadDir != "" {
+			return httphandler.JSON(w, http.StatusOK, "photos-upload")
+		}
+		return httphandler.JSON(w, http.StatusOK, "photos")
 	}
 	return httphandler.JSON(w, http.StatusOK, true)
 }
@@ -108,15 +138,15 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 		URL *string `json:"url"`
 	}
 	if err != nil || json.Unmarshal(data, &input) != nil || input.URL == nil {
-		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid fnOS WebDAV address"}
+		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid fnOS address"}
 	}
-	root, err := parseFnOSAddress(*input.URL)
+	root, err := parseFnOSAddress(*input.URL, c.native != nil)
 	if err != nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: err.Error()}
 	}
-	address := fnosAddress{URL: fnosAddressString(root)}
+	address := c.address(root)
 	if err := c.replace(root, address.URL); err != nil {
-		return &httphandler.Error{Code: http.StatusInternalServerError, Message: "could not save fnOS WebDAV address", Cause: err}
+		return &httphandler.Error{Code: http.StatusInternalServerError, Message: "could not save fnOS address", Cause: err}
 	}
 	return httphandler.JSON(w, http.StatusOK, address)
 }
@@ -124,7 +154,7 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 func (c *fnosConfiguration) replace(root *url.URL, value string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	file, err := os.CreateTemp(filepath.Dir(c.filename), ".fnos-webdav-*")
+	file, err := os.CreateTemp(filepath.Dir(c.filename), ".fnos-address-*")
 	if err != nil {
 		return err
 	}
@@ -148,10 +178,17 @@ func (c *fnosConfiguration) replace(root *url.URL, value string) error {
 }
 
 func (c *fnosConfiguration) withLibrary(handle func(*fnosLibrary, http.ResponseWriter, *http.Request) error) httphandler.Func {
-	return func(w http.ResponseWriter, r *http.Request) error {
+	return c.withTransfer(func(root *url.URL, w http.ResponseWriter, r *http.Request) error {
 		library := c.library
-		library.root = c.readRoot()
-		if library.root == nil {
+		library.root = root
+		return handle(&library, w, r)
+	})
+}
+
+func (c *fnosConfiguration) withTransfer(handle func(*url.URL, http.ResponseWriter, *http.Request) error) httphandler.Func {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		root := c.readRoot()
+		if root == nil {
 			return fnosNotConfigured()
 		}
 		if !c.transfers.TryAcquire(1) {
@@ -164,7 +201,7 @@ func (c *fnosConfiguration) withLibrary(handle func(*fnosLibrary, http.ResponseW
 		deadline, _ := ctx.Deadline()
 		_ = rc.SetReadDeadline(deadline)
 		defer rc.SetReadDeadline(time.Time{})
-		return handle(&library, w, r.WithContext(ctx))
+		return handle(root, w, r.WithContext(ctx))
 	}
 }
 
@@ -174,25 +211,36 @@ func (c *fnosConfiguration) readRoot() *url.URL {
 	return c.root
 }
 
-func parseFnOSAddress(raw string) (*url.URL, error) {
+func parseFnOSAddress(raw string, native bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
 	root, err := url.Parse(raw)
 	if err != nil || root.Hostname() == "" || (root.Scheme != "https" && root.Scheme != "http") || root.User != nil ||
-		root.RawQuery != "" || root.ForceQuery || root.Fragment != "" || !validFnOSPath(strings.Trim(root.Path, "/")) {
-		return nil, errors.New("enter an HTTP(S) WebDAV URL for a photo directory without credentials")
+		root.RawQuery != "" || root.ForceQuery || root.Fragment != "" {
+		return nil, errors.New("enter an HTTP(S) URL without credentials, query, or fragment")
+	}
+	if native {
+		if root.Scheme != "https" || (root.Path != "" && root.Path != "/") {
+			return nil, errors.New("enter the HTTPS address of the fnOS management interface")
+		}
+	} else if !validFnOSPath(strings.Trim(root.Path, "/")) {
+		return nil, errors.New("enter the WebDAV URL of a photo directory")
 	}
 	root.Path, root.RawPath = strings.TrimRight(root.Path, "/")+"/", ""
 	return root, nil
 }
 
-func fnosAddressString(root *url.URL) string {
-	if root == nil {
-		return ""
+func (c *fnosConfiguration) address(root *url.URL) fnosAddress {
+	var address fnosAddress
+	if root != nil {
+		address.URL = root.String()
 	}
-	return root.String()
+	if c.native != nil {
+		address.Source = "photos"
+	}
+	return address
 }
 
 func fnosNotConfigured() error {

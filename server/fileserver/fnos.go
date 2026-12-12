@@ -39,6 +39,7 @@ type fnosLibrary struct {
 type fnosEntry struct {
 	Name      string `json:"name"`
 	Directory bool   `json:"directory"`
+	PhotoID   string `json:"photoId,omitempty"`
 }
 
 type fnosMultiStatus struct {
@@ -139,20 +140,14 @@ func (n *fnosLibrary) upload(w http.ResponseWriter, r *http.Request) error {
 	if !validFnOSPath(name) || strings.Contains(name, "/") || strings.HasPrefix(name, ".") || len(name) > 220 || contentType == "" {
 		return invalidFnOSImage()
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, fnosImageLimit))
+	data, err := readFnOSUpload(w, r)
 	if err != nil {
-		var limitError *http.MaxBytesError
-		if errors.As(err, &limitError) {
-			return fnosImageTooLarge()
-		}
-		return &httphandler.Error{Code: http.StatusBadRequest, Message: "could not read the image"}
+		return err
 	}
 	if http.DetectContentType(data) != contentType {
 		return invalidFnOSImage()
 	}
-	digest := sha256.Sum256(data)
-	ext := path.Ext(name)
-	name = strings.TrimSuffix(name, ext) + "_" + hex.EncodeToString(digest[:12]) + ext
+	name, digest := fnosUploadName(name, data)
 	target := n.target(path.Join(dir, name), false)
 	staged := n.target(path.Join(dir, ".memos-upload-"+random.UUID()+".part"), false)
 	var moved bool
@@ -185,7 +180,7 @@ func (n *fnosLibrary) upload(w http.ResponseWriter, r *http.Request) error {
 		// A retry after a lost reply uses the same name and must never overwrite a file.
 		existing, err := n.readImage(r.Context(), target)
 		if err != nil || sha256.Sum256(existing) != digest {
-			return &httphandler.Error{Code: http.StatusConflict, Message: "a different image already exists at the upload destination"}
+			return fnosUploadConflict()
 		}
 	} else if response.StatusCode == http.StatusCreated || response.StatusCode == http.StatusNoContent {
 		moved = true
@@ -194,6 +189,28 @@ func (n *fnosLibrary) upload(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func readFnOSUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, fnosImageLimit))
+	if err == nil {
+		return data, nil
+	}
+	var limitError *http.MaxBytesError
+	if errors.As(err, &limitError) {
+		return nil, fnosImageTooLarge()
+	}
+	return nil, &httphandler.Error{Code: http.StatusBadRequest, Message: "could not read the image"}
+}
+
+func fnosUploadName(name string, data []byte) (string, [sha256.Size]byte) {
+	digest := sha256.Sum256(data)
+	ext := path.Ext(name)
+	return strings.TrimSuffix(name, ext) + "_" + hex.EncodeToString(digest[:12]) + ext, digest
+}
+
+func fnosUploadConflict() error {
+	return &httphandler.Error{Code: http.StatusConflict, Message: "a different image already exists at the upload destination"}
 }
 
 func (n *fnosLibrary) target(name string, directory bool) *url.URL {

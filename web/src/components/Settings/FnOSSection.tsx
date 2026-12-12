@@ -14,6 +14,7 @@ export default function FnOSSection() {
   if (!config.data && !config.isError) return null;
 
   const address = draft ?? config.data?.url ?? "";
+  const native = config.data?.source === "photos";
   return (
     <SettingGroup title="fnOS NAS" showSeparator>
       {config.isError ? (
@@ -35,13 +36,13 @@ export default function FnOSSection() {
           }}
         >
           <Field.Root invalid={Boolean(fieldErrors.errors.url)} disabled={save.isPending}>
-            <Field.Label>WebDAV URL</Field.Label>
+            <Field.Label>{native ? "fnOS HTTPS URL" : "WebDAV URL"}</Field.Label>
             <Input
               type="url"
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
-              placeholder="https://nas.example.test:5006/Photos/Memos/"
+              placeholder={native ? "https://nas.example.test:5667/" : "https://nas.example.test:5006/Photos/Memos/"}
               value={address}
               onChange={(event) => {
                 setDraft(event.target.value);

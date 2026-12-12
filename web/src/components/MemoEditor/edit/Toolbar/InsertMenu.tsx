@@ -216,6 +216,8 @@ const InsertMenu = (props: InsertMenuProps) => {
 
       {fnosAvailable && fnosDialogOpen && (
         <FnOSPhotoDialog
+          native={fnosAvailable !== true}
+          canUpload={fnosAvailable !== "photos"}
           onClose={() => setFnOSDialogOpen(false)}
           onAdd={(file) => {
             addFiles([file]);

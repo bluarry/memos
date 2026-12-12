@@ -10,10 +10,17 @@ vi.mock("@/utils/i18n", async (importOriginal) => ({
   useTranslate: () => (key: string) => key,
 }));
 vi.mock("@/hooks/useCurrentUser", () => ({ default: () => undefined }));
-const fnos = vi.hoisted(() => ({ available: vi.fn(() => false), directory: vi.fn(), image: vi.fn(), upload: vi.fn() }));
+const fnos = vi.hoisted(() => ({
+  available: vi.fn<() => boolean | "photos" | "photos-upload">(() => false),
+  directory: vi.fn(),
+  search: vi.fn<(query: string) => { data?: { name: string; directory: boolean; photoId: string }[] }>(() => ({})),
+  image: vi.fn(),
+  upload: vi.fn(),
+}));
 vi.mock("@/hooks/useFnOSPhotos", () => ({
   useFnOSAvailable: fnos.available,
   useFnOSDirectory: fnos.directory,
+  useFnOSSearch: fnos.search,
   useFnOSImage: fnos.image,
   uploadFnOSImage: fnos.upload,
 }));
@@ -107,10 +114,13 @@ describe("InsertMenu", () => {
     expect(onInsertImages).toHaveBeenCalledWith([image]);
   });
 
-  test("adds a photo from fnOS or uploads a local photo to the open NAS folder", async () => {
+  test.each([
+    { source: true, destination: "Photos" },
+    { source: "photos-upload" as const, destination: "" },
+  ])("adds a photo from fnOS and uploads a local photo ($source)", async ({ source, destination }) => {
     const remote = new File(["image"], "remote.png", { type: "image/png" });
     const local = new File(["image"], "local.png", { type: "image/png" });
-    fnos.available.mockReturnValue(true);
+    fnos.available.mockReturnValue(source);
     fnos.directory.mockImplementation((path) => ({
       data: path === "" ? [{ name: "Photos", directory: true }] : [{ name: remote.name, directory: false }],
     }));
@@ -161,11 +171,66 @@ describe("InsertMenu", () => {
       expect(uploadInput).toBeTruthy();
       fireEvent.change(uploadInput!, { target: { files: [local] } });
       await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`${remote.name}, ${local.name}`));
-      expect(fnos.upload.mock.calls[0]?.[0]).toEqual({ file: local, path: "Photos" });
+      expect(fnos.upload.mock.lastCall?.[0]).toEqual({ file: local, path: destination });
     } finally {
       view.unmount();
       queryClient.clear();
       vi.unstubAllGlobals();
+      fnos.available.mockReturnValue(false);
+    }
+  });
+
+  test("selects an indexed fnOS photo and attaches its original to the draft", () => {
+    const photo = new File(["original bytes"], "family.jpg", { type: "image/jpeg" });
+    fnos.available.mockReturnValue("photos");
+    fnos.directory.mockReturnValue({ data: [] });
+    fnos.search.mockImplementation((keyword) => ({
+      data: keyword === "family" ? [{ name: photo.name, directory: false, photoId: "42" }] : [],
+    }));
+    fnos.image.mockImplementation((_path, _name, id) => ({ data: id === "42" ? photo : undefined }));
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = vi.fn(() => "blob:fnos-original");
+        static revokeObjectURL = vi.fn();
+      },
+    );
+
+    function DraftFiles() {
+      return <output>{useEditorSelector((state) => state.localFiles[0]?.file.name)}</output>;
+    }
+
+    const queryClient = new QueryClient();
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <EditorProvider>
+          <InsertMenu
+            isSaving={false}
+            onLocationChange={vi.fn()}
+            onInsertImages={vi.fn()}
+            onAudioRecorderClick={vi.fn()}
+            sourceMode={richMode}
+          />
+          <DraftFiles />
+        </EditorProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "fnOS NAS" }));
+      expect(screen.queryByRole("button", { name: "setting.memo-export.import-label" })).not.toBeInTheDocument();
+      fireEvent.change(screen.getByRole("textbox", { name: "common.search" }), { target: { value: "family" } });
+      fireEvent.click(screen.getByRole("button", { name: "common.search" }));
+      fireEvent.click(screen.getByRole("button", { name: photo.name }));
+      expect(fnos.image).toHaveBeenLastCalledWith(photo.name, photo.name, "42");
+      expect(screen.getByRole("img", { name: photo.name })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "editor.insert-menu.add-attachment" }));
+      expect(screen.getByRole("status")).toHaveTextContent(photo.name);
+    } finally {
+      view.unmount();
+      queryClient.clear();
+      vi.unstubAllGlobals();
+      fnos.search.mockReturnValue({});
       fnos.available.mockReturnValue(false);
     }
   });

@@ -4,9 +4,10 @@ import { reachabilityFetch } from "@/lib/offline/reachability";
 import { User_Role } from "@/types/proto/api/user_service_pb";
 import useCurrentUser from "./useCurrentUser";
 
-interface PhotoEntry {
+export interface FnOSPhotoEntry {
   name: string;
   directory: boolean;
+  photoId?: string;
 }
 
 async function fnosFetch(path: string, init?: RequestInit) {
@@ -24,6 +25,7 @@ async function fnosFetch(path: string, init?: RequestInit) {
 
 interface FnOSConfiguration {
   url: string;
+  source?: "photos";
 }
 
 export function useFnOSConfiguration() {
@@ -36,7 +38,7 @@ export function useFnOSConfiguration() {
     queryFn: async ({ signal }): Promise<FnOSConfiguration | null> => {
       const response = await fnosFetch("config", { signal });
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error("Unable to load the fnOS WebDAV address");
+      if (!response.ok) throw new Error("Unable to load the fnOS address");
       return response.json();
     },
   });
@@ -49,7 +51,7 @@ export function useFnOSConfiguration() {
         body: JSON.stringify({ url }),
       });
       if (response.status === 400) return { invalid: (await response.json()).message };
-      if (!response.ok) throw new Error("Unable to save the fnOS WebDAV address");
+      if (!response.ok) throw new Error("Unable to save the fnOS address");
       return { config: await response.json() };
     },
     onSuccess: (result) => {
@@ -72,35 +74,52 @@ export function useFnOSAvailable() {
       queryFn: async ({ signal }) => {
         const response = await fnosFetch("status", { signal });
         if (response.status === 429 || response.status >= 500) throw new Error("Unable to check fnOS availability");
-        return response.ok && response.headers.get("Content-Type")?.startsWith("application/json") && (await response.json()) === true;
+        if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/json")) return false;
+        const source: unknown = await response.json();
+        return source === "photos" || source === "photos-upload" ? source : source === true;
       },
-    }).data === true
+    }).data ?? false
   );
 }
 
-export function useFnOSDirectory(path: string) {
+export function useFnOSDirectory(path: string, offset = 0) {
   const user = useCurrentUser();
   return useQuery({
-    queryKey: ["fnos", user?.name, "directory", path],
+    queryKey: ["fnos", user?.name, "directory", path, offset],
     gcTime: 0,
     retry: false,
-    queryFn: async ({ signal }): Promise<PhotoEntry[]> => {
-      const response = await fnosFetch(`entries?${new URLSearchParams({ path })}`, { signal });
+    queryFn: async ({ signal }): Promise<FnOSPhotoEntry[]> => {
+      const response = await fnosFetch(`entries?${new URLSearchParams({ path, offset: String(offset) })}`, { signal });
       if (!response.ok) throw new Error("Unable to list fnOS photos");
       return response.json();
     },
   });
 }
 
-export function useFnOSImage(path: string, name: string) {
+export function useFnOSSearch(q: string) {
   const user = useCurrentUser();
   return useQuery({
-    queryKey: ["fnos", user?.name, "image", path],
+    queryKey: ["fnos", user?.name, "search", q],
+    enabled: q !== "",
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }): Promise<FnOSPhotoEntry[]> => {
+      const response = await fnosFetch(`search?${new URLSearchParams({ q })}`, { signal });
+      if (!response.ok) throw new Error("Unable to search fnOS Photos");
+      return response.json();
+    },
+  });
+}
+
+export function useFnOSImage(path: string, name: string, photoId?: string) {
+  const user = useCurrentUser();
+  return useQuery({
+    queryKey: ["fnos", user?.name, "image", path, photoId],
     enabled: name !== "",
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await fnosFetch(`image?${new URLSearchParams({ path })}`, { signal });
+      const response = await fnosFetch(`image?${new URLSearchParams(photoId ? { id: photoId } : { path })}`, { signal });
       if (!response.ok) throw new Error("Unable to read the fnOS image");
       const blob = await response.blob();
       return new File([blob], name, { type: blob.type });
