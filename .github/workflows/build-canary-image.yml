@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   build-frontend:
+    # The dependent jobs publish to neosmemo/memos and ghcr.io/usememos/memos.
+    if: github.repository == 'usememos/memos'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
