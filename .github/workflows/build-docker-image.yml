@@ -1,0 +1,177 @@
+name: Build Memos Docker images
+
+on:
+  push:
+    branches: [main, 'codex/docker-image']
+    paths:
+      - '.github/workflows/build-docker-image.yml'
+      - '.github/actions/setup-web/**'
+      - '.dockerignore'
+      - 'scripts/Dockerfile'
+      - 'scripts/entrypoint.sh'
+      - 'scripts/release_version.sh'
+      - 'go.mod'
+      - 'go.sum'
+      - 'cmd/**'
+      - 'core/**'
+      - 'filter/**'
+      - 'internal/**'
+      - 'markdown/**'
+      - 'proto/**'
+      - 'provider/**'
+      - 'server/**'
+      - 'store/**'
+      - 'web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: memos-docker-${{ github.ref }}
+
+jobs:
+  frontend:
+    name: Build embedded web app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Resolve the development version
+        id: version
+        run: |
+          version="$(bash scripts/release_version.sh development-version)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-web
+
+      - name: Build web assets
+        working-directory: web
+        run: pnpm release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memos-web-dist
+          path: server/frontend/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: Build and test (linux/${{ matrix.arch }})
+    needs: frontend
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.frontend.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: memos-web-dist
+          path: server/frontend/dist
+
+      - name: Build the native image
+        run: |
+          test -s server/frontend/dist/index.html
+          test -s server/frontend/dist/sw.js
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA-$ARCH"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker buildx build --load --provenance=false --platform "linux/$ARCH" \
+            --file scripts/Dockerfile \
+            --build-arg "VERSION=$VERSION" --build-arg "COMMIT=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --tag "$image" .
+
+      - name: Check the architecture, SQLite and embedded frontend
+        run: |
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "linux/$ARCH"
+          container="$(docker run -d -p 127.0.0.1::5230 "$IMAGE")"
+          cleanup() {
+            if [[ $? -ne 0 ]]; then docker logs "$container" || true; fi
+            docker rm -fv "$container" >/dev/null
+          }
+          trap cleanup EXIT
+          base="http://$(docker port "$container" 5230/tcp)"
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors --max-time 3 "$base/healthz"
+          curl -fsS --max-time 10 "$base/" | grep -F '/assets/' >/dev/null
+          curl -fsS --max-time 10 "$base/sw.js" | cmp - server/frontend/dist/sw.js
+
+      - name: Export tested image and checksum
+        run: |
+          archive="memos-linux-$ARCH.tar.gz"
+          docker image save "$IMAGE" | gzip -1 > "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          printf 'Offline image: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload offline image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memos-linux-${{ matrix.arch }}
+          path: memos-linux-${{ matrix.arch }}.tar.gz*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish tested multi-platform image to GHCR
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: memos-linux-*
+          merge-multiple: true
+
+      - name: Verify and load both offline images
+        run: |
+          for arch in amd64 arm64; do
+            archive="memos-linux-$arch.tar.gz"
+            sha256sum --check "$archive.sha256"
+            docker image load --input "$archive"
+            ref="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA-$arch"
+            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" = "linux/$arch"
+          done
+
+      - name: Push immutable tags and update latest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          for arch in amd64 arm64; do
+            docker push "$image:$GITHUB_SHA-$arch"
+          done
+          docker buildx imagetools create --tag "$image:$GITHUB_SHA" --tag "$image:latest" \
+            "$image:$GITHUB_SHA-amd64" "$image:$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$image:$GITHUB_SHA"
+          printf 'Pull with `docker pull %s:%s` or `docker pull %s:latest`\n' \
+            "$image" "$GITHUB_SHA" "$image" >> "$GITHUB_STEP_SUMMARY"
