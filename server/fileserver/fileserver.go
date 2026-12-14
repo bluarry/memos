@@ -115,6 +115,7 @@ type FileServerService struct {
 	Store         *store.Store
 	authenticator *auth.Authenticator
 
+	FnOSPhotos FnOSPhotoRegistrar
 	// MemoExporter writes memo export archives; nil disables the export route.
 	MemoExporter MemoExporter
 	// RateLimiter bounds export requests; nil disables the limit.
@@ -173,6 +174,9 @@ func (s *FileServerService) serveAttachmentFile(w http.ResponseWriter, r *http.R
 	readClass, err := s.checkAttachmentPermission(ctx, r, attachment)
 	if err != nil {
 		return err
+	}
+	if attachment.StorageType == storepb.AttachmentStorageType_FNOS {
+		return s.serveFnOSObject(w, r, attachment)
 	}
 	if readClass == access.MemoReadClassPublic {
 		w.Header().Set("Cache-Control", publicAttachmentCacheControl)

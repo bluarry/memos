@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Like",
+    "unlike": "Unlike",
+    "save": "Bookmark",
+    "remove": "Remove bookmark",
+    "bookmarks": "Bookmarks",
+    "empty": "No bookmarks yet. Bookmark a memo to find it here."
+  },
+  "fnos": {
+    "mine": "My albums",
+    "shared": "Shared with me",
+    "preview": "Preview only",
+    "waiting": "Saved, waiting for indexing",
+    "indexed": "Indexed",
+    "confirmed": "Added to album",
+    "unknown": "Saved, status unknown",
+    "unavailable": "Source unavailable or access denied",
+    "directories": "Authorized folders",
+    "pair": "Pairing code from the fnOS gateway",
+    "upload": "Upload to fnOS"
+  },
   "map": {
     "selection": "Selected memos",
     "loaded": "{{count}} loaded",

@@ -44,7 +44,7 @@ service MemoService {
   }
 
   // UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-  // creator or an instance administrator.
+  // creator or an instance administrator, except for a reader's private bookmark.
   rpc UpdateMemo(UpdateMemoRequest) returns (Memo) {
     option (google.api.http) = {
       patch: "/api/{memo.name=memos/*}"
@@ -278,6 +278,10 @@ message Memo {
   // can read.
   int32 comment_count = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 
+  // Optional. The caller's private bookmark. Set through UpdateMemo with
+  // bookmarked as the only update path. Ignored on creation.
+  bool bookmarked = 19 [(google.api.field_behavior) = OPTIONAL];
+
   // Property holds properties computed from the memo content.
   message Property {
     // The text of the H1 heading when it is the first block of the content.
@@ -353,6 +357,9 @@ message ListMemosRequest {
   // Optional. The state of the memos to list. Defaults to NORMAL. Set to
   // ARCHIVED to list the caller's own archived memos.
   State state = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Only return readable memos bookmarked by the authenticated caller.
+  bool bookmarked_only = 7 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response message for MemoService.ListMemos.
@@ -392,7 +399,7 @@ message UpdateMemoRequest {
 
   // Required. The fields to update. Supported paths: content, visibility,
   // space, pinned, state, create_time, update_time, location, attachments,
-  // relations.
+  // relations. To change only the caller's bookmark, use bookmarked alone.
   google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
@@ -431,6 +438,9 @@ message SemanticSearchMemosRequest {
   // Optional. The state of the memos to search. Defaults to NORMAL. Set to
   // ARCHIVED to search the caller's own archived memos.
   State state = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Search only the caller's bookmarked memos.
+  bool bookmarked_only = 6 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response message for MemoService.SemanticSearchMemos.

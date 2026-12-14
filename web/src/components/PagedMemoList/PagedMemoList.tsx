@@ -65,6 +65,8 @@ interface Props {
   filter?: string;
   contextFilter?: string;
   pageSize?: number;
+  singleColumn?: boolean;
+  bookmarkedOnly?: boolean;
   showCreator?: boolean;
   enabled?: boolean;
   /** Route-owned content rendered before the list and inside column one in grid mode. */
@@ -172,7 +174,7 @@ const PagedMemoList = (props: Props) => {
   );
   // maxColumns is a ceiling: 1 = single reading column, 0 = as many as fit. The single
   // column renders in normal document flow; anything wider becomes the packed grid.
-  const multiColumn = maxColumns !== 1;
+  const multiColumn = !props.singleColumn && maxColumns !== 1;
 
   // Measure the available width: when it only fits one column anyway, render the flow
   // layout rather than a degenerate one-column grid (capped tiles, composer-as-tile).
@@ -205,6 +207,7 @@ const PagedMemoList = (props: Props) => {
       state: props.state || State.NORMAL,
       orderBy: props.orderBy || "create_time desc",
       filter: listFilter,
+      ...(props.bookmarkedOnly && { bookmarkedOnly: true }),
       pageSize: props.pageSize || DEFAULT_LIST_MEMOS_PAGE_SIZE,
     },
     { enabled: (props.enabled ?? true) && !aboutQuery },
@@ -213,6 +216,7 @@ const PagedMemoList = (props: Props) => {
     {
       query: aboutQuery ?? "",
       filter: listFilter,
+      ...(props.bookmarkedOnly && { bookmarkedOnly: true }),
       state: props.state || State.NORMAL,
       pageSize: props.pageSize || DEFAULT_LIST_MEMOS_PAGE_SIZE,
     },
@@ -432,7 +436,12 @@ const PagedMemoList = (props: Props) => {
   const children = (
     <MentionResolutionProvider contents={contents} userNames={userNames}>
       <div ref={layoutMeasureRef} className="w-full">
-        <div className={cn("flex flex-col justify-start w-full mx-auto", useGrid || fullWidth ? "max-w-none" : "max-w-2xl")}>
+        <div
+          className={cn(
+            "flex flex-col justify-start w-full mx-auto",
+            useGrid || (fullWidth && !props.singleColumn) ? "max-w-none" : "max-w-2xl",
+          )}
+        >
           {useGrid ? (
             <>
               <ColumnGridUntrappedProvider>

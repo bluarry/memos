@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Synes godt om",
+    "unlike": "Fjern synes godt om",
+    "save": "Gem",
+    "remove": "Fjern fra gemte",
+    "bookmarks": "Mine gemte",
+    "empty": "Ingen gemte noter endnu"
+  },
+  "fnos": {
+    "mine": "Mine album",
+    "shared": "Delt med mig",
+    "preview": "Kun forhåndsvisning",
+    "waiting": "Gemt, afventer indeksering",
+    "indexed": "Indekseret",
+    "confirmed": "Føjet til album",
+    "unknown": "Gemt, ukendt status",
+    "unavailable": "Kilde utilgængelig eller adgang nægtet",
+    "directories": "Godkendte mapper",
+    "pair": "Parringskode fra fnOS-gatewayen",
+    "upload": "Upload til fnOS"
+  },
   "about": {
     "documents": "Dokumenter",
     "github-repository": "GitHub Repo",

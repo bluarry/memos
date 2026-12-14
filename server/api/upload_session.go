@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -23,13 +24,13 @@ const (
 	uploadMaxActivePerUser = 8
 )
 
-// uploadSession is one chunked upload staged in a temporary file. Upload
-// state is private to the process. A session holds the last chunk's digest,
-// never its contents, plus a kind-specific state T.
+// uploadSession stages chunks in a temporary file or a bounded in-memory buffer.
+// A digest identifies the last chunk for idempotent retries.
 type uploadSession[T any] struct {
 	mu            sync.Mutex
 	ownerID       int32
 	path          string
+	buffer        []byte // Non-nil only for bounded, memory-backed sessions.
 	totalSize     int64
 	committedSize int64
 	// expireTime is zeroed to revoke an upload before its TTL elapses.
@@ -38,6 +39,7 @@ type uploadSession[T any] struct {
 	// safely resend it after losing the response.
 	lastDigest [sha256.Size]byte
 	complete   bool
+	buffered   atomic.Bool
 	state      T
 }
 
@@ -63,6 +65,12 @@ func (u *uploadSession[T]) write(writeOffset int64, data []byte, finishWrite boo
 	}
 	if int64(len(data)) > u.totalSize-u.committedSize {
 		return status.Errorf(codes.InvalidArgument, "data exceeds total_size")
+	}
+	if u.buffer != nil {
+		copy(u.buffer[u.committedSize:], data)
+		u.committedSize += int64(len(data))
+		u.lastDigest = digest
+		return nil
 	}
 	file, err := os.OpenFile(u.path, os.O_WRONLY, 0600)
 	if err != nil {
@@ -167,6 +175,9 @@ func (m *uploadSessions[T]) removeOrphansLocked(dir string, now time.Time) {
 // create registers a new session for ownerID with totalSize bytes to come,
 // backed by a temp file under dir named with prefix, and returns its id.
 func (m *uploadSessions[T]) create(dir, prefix string, ownerID int32, totalSize int64, state T) (string, *uploadSession[T], error) {
+	return m.allocate(dir, prefix, ownerID, totalSize, state, false)
+}
+func (m *uploadSessions[T]) allocate(dir, prefix string, ownerID int32, totalSize int64, state T, memory bool) (string, *uploadSession[T], error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -180,21 +191,39 @@ func (m *uploadSessions[T]) create(dir, prefix string, ownerID int32, totalSize 
 	if len(m.entries) >= uploadMaxSessions || total >= uploadMaxActive {
 		return "", nil, status.Errorf(codes.ResourceExhausted, "too many uploads")
 	}
-	file, err := os.CreateTemp(dir, prefix+"*")
-	if err != nil {
-		return "", nil, status.Errorf(codes.Internal, "failed to create upload file: %v", err)
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
-		return "", nil, status.Errorf(codes.Internal, "failed to close upload file: %v", err)
+	var path string
+	var buffer []byte
+	if memory {
+		remaining := int64(128 << 20)
+		for _, session := range m.entries {
+			if session.buffered.Load() {
+				remaining -= session.totalSize
+			}
+		}
+		if totalSize > remaining {
+			return "", nil, status.Errorf(codes.ResourceExhausted, "gateway upload budget exhausted")
+		}
+		buffer = make([]byte, totalSize)
+	} else {
+		file, err := os.CreateTemp(dir, prefix+"*")
+		if err != nil {
+			return "", nil, status.Errorf(codes.Internal, "failed to create upload file: %v", err)
+		}
+		if err := file.Close(); err != nil {
+			os.Remove(file.Name())
+			return "", nil, status.Errorf(codes.Internal, "failed to close upload file: %v", err)
+		}
+		path = file.Name()
 	}
 	upload := &uploadSession[T]{
 		ownerID:    ownerID,
-		path:       file.Name(),
+		path:       path,
+		buffer:     buffer,
 		totalSize:  totalSize,
 		expireTime: time.Now().Add(uploadTTL),
 		state:      state,
 	}
+	upload.buffered.Store(memory)
 	id := rand.Text()
 	m.entries[id] = upload
 	return id, upload, nil

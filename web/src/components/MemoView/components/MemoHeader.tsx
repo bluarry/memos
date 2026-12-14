@@ -29,7 +29,7 @@ import MemoSpaceBadge from "./MemoSpaceBadge";
 /** The card's trailing actions are the package's 24px ghost squares (`sm`), whether or not they are package buttons. */
 const MEMO_HEADER_ACTION_CLASSES = buttonClasses({ variant: "ghost", size: "sm", iconOnly: true });
 
-const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relative", showCreator, showVisibility, showSpace }) => {
+const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, feed, timeDisplay = "relative", showCreator, showVisibility, showSpace }) => {
   const t = useTranslate();
 
   const { memo, creator, currentUser, parentPage, isArchived, readonly, pending, isEditing, openEditor } = useMemoViewContext();
@@ -76,7 +76,7 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relativ
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {/* The time stays visible while the creator and Space badge can shrink and truncate. */}
         <div data-slot="memo-header-meta" className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          {showsCreator && creator && <CreatorDisplay creator={creator} />}
+          {showsCreator && creator && <CreatorDisplay creator={creator} feed={feed} />}
           <TimeDisplay
             displayTime={displayTime}
             timeTooltip={timeTooltip}
@@ -264,7 +264,7 @@ const NewBadge = () => {
  * it is muted, after a separator. The editing session leads its timestamp row with it, so
  * the card's header reads the same mid-edit.
  */
-export const CreatorDisplay: React.FC<{ creator: User }> = ({ creator }) => (
+export const CreatorDisplay: React.FC<{ creator: User; feed?: boolean }> = ({ creator, feed }) => (
   <>
     <Link
       className={cn(
@@ -274,10 +274,12 @@ export const CreatorDisplay: React.FC<{ creator: User }> = ({ creator }) => (
       to={getCreatorHomePath(creator.username)}
       viewTransition
     >
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <UserAvatar className="size-5" avatarUrl={creator.avatarUrl} name={creator.displayName || creator.username} />
+      <span
+        className={cn("flex shrink-0 items-center justify-center", feed ? "absolute start-3 top-4 size-8 sm:start-4 sm:size-9" : "size-5")}
+      >
+        <UserAvatar className="size-full" avatarUrl={creator.avatarUrl} name={creator.displayName || creator.username} />
       </span>
-      <span className="min-w-0 truncate">{creator.displayName || creator.username}</span>
+      <span className={cn("min-w-0 truncate", feed && "mu-label text-mu-accent")}>{creator.displayName || creator.username}</span>
     </Link>
     <span aria-hidden="true" className="shrink-0 text-mu-text-secondary/40">
       ·

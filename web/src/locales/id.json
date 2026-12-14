@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Suka",
+    "unlike": "Batal suka",
+    "save": "Simpan",
+    "remove": "Hapus dari simpanan",
+    "bookmarks": "Tersimpan",
+    "empty": "Belum ada memo tersimpan"
+  },
+  "fnos": {
+    "mine": "Album saya",
+    "shared": "Dibagikan kepada saya",
+    "preview": "Pratinjau saja",
+    "waiting": "Disimpan, menunggu indeks",
+    "indexed": "Diindeks",
+    "confirmed": "Ditambahkan ke album",
+    "unknown": "Disimpan, status tidak diketahui",
+    "unavailable": "Sumber tidak tersedia atau akses ditolak",
+    "directories": "Folder yang diizinkan",
+    "pair": "Kode penyandingan dari gerbang fnOS",
+    "upload": "Unggah ke fnOS"
+  },
   "about": {
     "documents": "Dokumen",
     "github-repository": "Repositori GitHub",

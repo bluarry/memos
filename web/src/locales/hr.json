@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Sviđa mi se",
+    "unlike": "Ukloni sviđanje",
+    "save": "Spremi",
+    "remove": "Ukloni iz spremljenih",
+    "bookmarks": "Spremljeno",
+    "empty": "Još nema spremljenih bilješki"
+  },
+  "fnos": {
+    "mine": "Moji albumi",
+    "shared": "Podijeljeno sa mnom",
+    "preview": "Samo pregled",
+    "waiting": "Spremljeno, čeka indeksiranje",
+    "indexed": "Indeksirano",
+    "confirmed": "Dodano u album",
+    "unknown": "Spremljeno, nepoznat status",
+    "unavailable": "Izvor nije dostupan ili pristup odbijen",
+    "directories": "Odobrene mape",
+    "pair": "Kôd za uparivanje s pristupnika fnOS",
+    "upload": "Prenesi na fnOS"
+  },
   "about": {
     "documents": "Dokumenti",
     "github-repository": "GitHub repozitorij",

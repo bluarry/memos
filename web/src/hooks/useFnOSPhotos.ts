@@ -10,7 +10,7 @@ export interface FnOSPhotoEntry {
   photoId?: string;
 }
 
-async function fnosFetch(path: string, init?: RequestInit) {
+export async function fnosFetch(path: string, init?: RequestInit) {
   const token = await getRequestToken();
   if (!token) throw new Error("Missing Memos session");
   const headers = new Headers(init?.headers);
@@ -25,7 +25,7 @@ async function fnosFetch(path: string, init?: RequestInit) {
 
 interface FnOSConfiguration {
   url: string;
-  source?: "photos";
+  source?: "photos" | "gateway";
 }
 
 export function useFnOSConfiguration() {
@@ -76,7 +76,7 @@ export function useFnOSAvailable() {
         if (response.status === 429 || response.status >= 500) throw new Error("Unable to check fnOS availability");
         if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/json")) return false;
         const source: unknown = await response.json();
-        return source === "photos" || source === "photos-upload" ? source : source === true;
+        return source === "gateway" || source === "photos" || source === "photos-upload" ? source : source === true;
       },
     }).data ?? false
   );

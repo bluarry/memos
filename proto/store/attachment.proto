@@ -14,6 +14,8 @@ enum AttachmentStorageType {
   S3 = 2;
   // Attachment is stored in an external storage. The reference is a URL.
   EXTERNAL = 3;
+  // FNOS holds an opaque gateway reference, never a URL or a filesystem path.
+  FNOS = 4;
 }
 
 enum MotionMediaFamily {

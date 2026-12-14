@@ -57,10 +57,22 @@ Formatting is the editor's own: its toolbar appears over selected text, the slas
 
 ### Attachments, links and place
 
-When the server configures [fnOS Photos](../../../../server/fileserver/README.md#fnos-photos), the authorized account can
-use **＋ → fnOS NAS** to browse the mounted scan folder or search the Photos catalogue. Selecting a photo reads the
-original from the mount and adds a local file to the draft. When uploads are configured, **Upload file** saves the original
-in the dedicated fnOS upload directory or the open WebDAV folder, then adds a local file to the draft.
+With the [fnOS FPK gateway](../../../../server/fileserver/README.md#fnos-photos) enabled, **＋ → fnOS NAS** opens the
+same picker for posts and comments. Pair once with a code from the FPK. The user authorizes folders and chooses the
+default upload directory in the FPK. The editor offers two operations.
+
+- **Select existing photos.** Browse an authorized folder, preview JPEG, PNG or GIF files and select multiple items.
+  The experimental Photos adapter also exposes personal and shared albums when configured. Real album authorization
+  is awaiting [device validation](../../../../docs/design/fnos-photo-validation.md). A preview-only item stays a preview.
+  The picker resolves each selection into an attachment reference in selection order. Successful items enter the draft
+  without uploading the image again. Failed items remain selected for retry.
+- **Upload to fnOS.** The picker uses the normal attachment uploader and adds the returned attachment to the draft.
+  Files go to the user's default upload directory even when another folder is open. When an eligible album is selected,
+  the picker can also request addition to it. The latest upload can be stored while Photos indexing or membership
+  confirmation is still pending. If membership is uncertain, check the existing upload before retrying.
+
+The [picker](edit/Toolbar/FnOSGatewayDialog.tsx) and [query hook](../../hooks/useFnOSGateway.ts) use the gateway
+when the server reports `"gateway"`. The older mounted-folder and WebDAV picker uses local draft copies.
 
 The draft's attachments take the saved memo's shape: images, videos and drawings are a gallery with the saved memo's arrangement at the composer's 10rem height (`resolveEditorGalleryLayout`), and audio and files are rows in one headerless list that continues with the draft's links and place. The rows' glyphs say what each is. Saved attachments and new files share one order, a list of keys (an attachment's name, a new file's preview URL, or for an edited drawing the name of the attachment it replaces); it stays empty until the first reorder. Tiles reorder by drag (a long press on touch) or Alt + arrow keys; rows by their grip (drag, or arrow keys on the focused grip). `useDragReorder` does this on pointer events, without a drag library. Links and the place have no order. A tile's actions (insert into the text, edit a drawing, remove) are dark keys in its corner on hover, or one More menu on touch; "New" and "Edited" labels mark files not saved yet. While a memo is edited in place, the memos that link to it stay listed, read-only.
 

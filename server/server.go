@@ -103,6 +103,7 @@ func NewServer(ctx context.Context, profile *profile.Profile, store *store.Store
 	frontendService := frontend.NewFrontendService(profile, store)
 	frontendService.Serve(ctx, mux, apiHandler)
 	fileServerService := fileserver.NewFileServerService(s.Profile, s.Store, s.Secret)
+	fileServerService.FnOSPhotos = apiService
 	fileServerService.MemoExporter = apiService
 	fileServerService.RateLimiter = apiService.RateLimiter
 	fileServerService.RegisterRoutes(mux, apiHandler)

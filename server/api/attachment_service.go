@@ -20,6 +20,7 @@ import (
 	"github.com/usememos/memos/internal/ratelimit"
 	apipb "github.com/usememos/memos/proto/gen/api"
 	storepb "github.com/usememos/memos/proto/gen/store"
+	"github.com/usememos/memos/provider/fnos"
 	"github.com/usememos/memos/store"
 )
 
@@ -249,6 +250,9 @@ func (s *APIService) processAndStoreContent(ctx context.Context, create *store.A
 
 	if _, err := content.Seek(0, io.SeekStart); err != nil {
 		return status.Errorf(codes.Internal, "failed to rewind attachment content: %v", err)
+	}
+	if fnos.Enabled() {
+		return s.saveFnOS(ctx, create, content)
 	}
 	if err := saveAttachmentContent(ctx, s.Profile, s.Store, create, instanceStorageSetting, content); err != nil {
 		return status.Errorf(codes.Internal, "failed to save attachment blob: %v", err)

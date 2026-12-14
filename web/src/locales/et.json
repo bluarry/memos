@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Meeldib",
+    "unlike": "Eemalda meeldimine",
+    "save": "Salvesta",
+    "remove": "Eemalda salvestatutest",
+    "bookmarks": "Salvestatud",
+    "empty": "Salvestatud märkmeid veel pole"
+  },
+  "fnos": {
+    "mine": "Minu albumid",
+    "shared": "Minuga jagatud",
+    "preview": "Ainult eelvaade",
+    "waiting": "Salvestatud, ootab indekseerimist",
+    "indexed": "Indekseeritud",
+    "confirmed": "Albumisse lisatud",
+    "unknown": "Salvestatud, olek teadmata",
+    "unavailable": "Allikas pole saadaval või puudub ligipääs",
+    "directories": "Lubatud kaustad",
+    "pair": "fnOS-i lüüsi sidumiskood",
+    "upload": "Laadi üles fnOS-i"
+  },
   "about": {
     "documents": "Dokumendid",
     "github-repository": "GitHub Repo",

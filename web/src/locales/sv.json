@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Gilla",
+    "unlike": "Ta bort gilla-markering",
+    "save": "Spara",
+    "remove": "Ta bort från sparade",
+    "bookmarks": "Sparade",
+    "empty": "Inga sparade anteckningar än"
+  },
+  "fnos": {
+    "mine": "Mina album",
+    "shared": "Delade med mig",
+    "preview": "Endast förhandsvisning",
+    "waiting": "Sparad, väntar på indexering",
+    "indexed": "Indexerad",
+    "confirmed": "Tillagd i album",
+    "unknown": "Sparad, okänd status",
+    "unavailable": "Källan är inte tillgänglig eller åtkomst nekad",
+    "directories": "Godkända mappar",
+    "pair": "Parkopplingskod från fnOS-gatewayen",
+    "upload": "Ladda upp till fnOS"
+  },
   "about": {
     "documents": "Dokument",
     "github-repository": "GitHub-lagringsplats",

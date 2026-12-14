@@ -111,9 +111,10 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
   useImperativeHandle(ref, () => ({ openEditor }), [openEditor]);
 
   const isInMemoDetailPage = isMemoDetailPath(location.pathname, memoData.name);
-  const showParentStrip = showsParentStrip(location.pathname, memoData);
+  const feed = Boolean(props.feedFooter);
+  const showParentStrip = !props.inlineComment && showsParentStrip(location.pathname, memoData);
   // A card carries one strip at most: above it for what it comments on, or below it for its comments.
-  const showCommentPreview = !isInMemoDetailPage && !showParentStrip && memoData.commentCount > 0;
+  const showCommentPreview = !feed && !props.inlineComment && !isInMemoDetailPage && !showParentStrip && memoData.commentCount > 0;
   const hasStrip = showParentStrip || showCommentPreview;
 
   // The card width is only needed by the share-image dialog. Keep feed cards
@@ -194,6 +195,8 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
         MEMO_CARD_BASE_CLASSES,
         "group/memo",
         hasStrip ? "mb-0" : "mb-2",
+        feed && !isEditing && "gap-2.5 py-4 ps-14 sm:ps-16 mb-3",
+        props.inlineComment && "border-0 bg-transparent px-0 py-2 mb-0 rounded-none",
         showParentStrip && "rounded-t-none",
         showCommentPreview && "rounded-b-none",
         className,
@@ -204,6 +207,7 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
       {/* The pinned mark steps aside while the memo is edited in place. */}
       {showPinned && memoData.pinned && !isEditing && <MemoPinnedMark />}
       <MemoHeader
+        feed={feed}
         cardRef={cardRef}
         timeDisplay={timeDisplay}
         showCreator={showCreator}
@@ -213,7 +217,8 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
 
       {pending && !isEditing && <SyncFailureNotice item={pending} />}
 
-      <MemoBody compact={compact} showCreator={showCreator} />
+      <MemoBody compact={compact} showCreator={showCreator} feed={feed} />
+      {!pending && !isEditing && props.feedFooter}
 
       {previewState.items.length > 0 && (
         <Suspense fallback={null}>

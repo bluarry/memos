@@ -870,6 +870,11 @@ paths:
                         - ARCHIVED
                     type: string
                     format: enum
+                - name: bookmarkedOnly
+                  in: query
+                  description: Optional. Only return readable memos bookmarked by the authenticated caller.
+                  schema:
+                    type: boolean
             responses:
                 "200":
                     description: OK
@@ -1033,7 +1038,7 @@ paths:
                 - MemoService
             description: |-
                 UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-                 creator or an instance administrator.
+                 creator or an instance administrator, except for a reader's private bookmark.
             operationId: MemoService_UpdateMemo
             parameters:
                 - name: memo
@@ -1047,7 +1052,7 @@ paths:
                   description: |-
                     Required. The fields to update. Supported paths: content, visibility,
                      space, pinned, state, create_time, update_time, location, attachments,
-                     relations.
+                     relations. To change only the caller's bookmark, use bookmarked alone.
                   schema:
                     type: string
                     format: field-mask
@@ -1471,6 +1476,11 @@ paths:
                         - ARCHIVED
                     type: string
                     format: enum
+                - name: bookmarkedOnly
+                  in: query
+                  description: Optional. Search only the caller's bookmarked memos.
+                  schema:
+                    type: boolean
             responses:
                 "200":
                     description: OK
@@ -4917,6 +4927,11 @@ components:
                         Output only. The number of comments directly on this memo that the caller
                          can read.
                     format: int32
+                bookmarked:
+                    type: boolean
+                    description: |-
+                        Optional. The caller's private bookmark. Set through UpdateMemo with
+                         bookmarked as the only update path. Ignored on creation.
             description: Memo is a Markdown note written by a user.
         MemoRelation:
             required:

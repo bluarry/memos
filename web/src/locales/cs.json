@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "To se mi líbí",
+    "unlike": "Už se mi to nelíbí",
+    "save": "Uložit",
+    "remove": "Odebrat z uložených",
+    "bookmarks": "Uložené",
+    "empty": "Zatím žádné uložené poznámky"
+  },
+  "fnos": {
+    "mine": "Moje alba",
+    "shared": "Sdíleno se mnou",
+    "preview": "Pouze náhled",
+    "waiting": "Uloženo, čeká na indexaci",
+    "indexed": "Indexováno",
+    "confirmed": "Přidáno do alba",
+    "unknown": "Uloženo, stav neznámý",
+    "unavailable": "Zdroj nedostupný nebo přístup odepřen",
+    "directories": "Povolené složky",
+    "pair": "Párovací kód z brány fnOS",
+    "upload": "Nahrát do fnOS"
+  },
   "about": {
     "documents": "Dokumenty",
     "github-repository": "Repozitář na GitHubu",

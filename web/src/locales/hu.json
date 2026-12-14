@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Tetszik",
+    "unlike": "Tetszés visszavonása",
+    "save": "Mentés",
+    "remove": "Eltávolítás a mentettek közül",
+    "bookmarks": "Mentettek",
+    "empty": "Még nincsenek mentett jegyzetek"
+  },
+  "fnos": {
+    "mine": "Albumaim",
+    "shared": "Velem megosztva",
+    "preview": "Csak előnézet",
+    "waiting": "Mentve, indexelésre vár",
+    "indexed": "Indexelve",
+    "confirmed": "Albumhoz adva",
+    "unknown": "Mentve, ismeretlen állapot",
+    "unavailable": "A forrás nem érhető el vagy nincs jogosultság",
+    "directories": "Engedélyezett mappák",
+    "pair": "Az fnOS-átjáró párosítási kódja",
+    "upload": "Feltöltés az fnOS-ra"
+  },
   "about": {
     "documents": "Dokumentumok",
     "github-repository": "GitHub repó",

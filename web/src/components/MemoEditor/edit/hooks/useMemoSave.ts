@@ -120,6 +120,7 @@ export function useMemoSave({
       updateMemo: (update, updateMask) => updateMemo({ update, updateMask }),
       createMemo: (memo, parent, files) => createMemo({ memo, parent, files }),
       canQueueMemo,
+      uploadBeforeQueue: queryClient.getQueryData(["fnos", user, "available"]) === "gateway",
       isQueuedMemo: (name) => Boolean(getPendingMemo(name)),
       updateQueuedMemo: async (update, updateMask, files) => {
         const memo = update.name ? await updateQueuedMemo(extractMemoIdFromName(update.name), update, updateMask, files) : undefined;

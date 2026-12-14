@@ -4,16 +4,22 @@ import type { Attachment, UploadAttachmentRequest, UploadAttachmentSpec } from "
 
 const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024;
 
-/** Uploads `file` in chunks under an already built spec. Always starts from the first byte. */
+/** Resume a known attachment only when the server confirms a valid committed prefix. */
 export async function uploadWithSpec(spec: UploadAttachmentSpec, file: Blob, signal?: AbortSignal): Promise<Attachment> {
   // The spec call carries no data so that retrying it after a lost response
   // can at worst orphan an upload, never create a duplicate attachment.
   const initial = await attachmentServiceClient.uploadAttachment({ upload: { case: "spec", value: spec } }, { signal });
-  if (!initial.uploadId || initial.committedSize !== 0n || initial.maxChunkSize <= 0) {
+  if (
+    !initial.uploadId ||
+    initial.committedSize < 0n ||
+    initial.committedSize > BigInt(file.size) ||
+    (!spec.attachmentId && initial.committedSize !== 0n) ||
+    initial.maxChunkSize <= 0
+  ) {
     throw new Error("Invalid upload initialization response");
   }
   const chunkSize = Math.min(initial.maxChunkSize, DEFAULT_CHUNK_SIZE);
-  for (let offset = 0; ; ) {
+  for (let offset = Number(initial.committedSize); ; ) {
     signal?.throwIfAborted();
     const end = Math.min(offset + chunkSize, file.size);
     const request: Pick<UploadAttachmentRequest, "upload" | "writeOffset" | "data" | "finishWrite"> = {

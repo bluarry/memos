@@ -118,6 +118,9 @@ func deleteUserTargetsTx(ctx context.Context, tx dbExecutor, userID int32, targe
 	if err := deleteAttachmentsByIDsTx(ctx, tx, targets.attachmentIDs); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM memo_bookmark WHERE user_id = `+deleteUserPlaceholder(1), userID); err != nil {
+		return err
+	}
 	if err := deleteReactionsByCreatorTx(ctx, tx, userID); err != nil {
 		return err
 	}
@@ -364,6 +367,9 @@ func deleteMemosTx(ctx context.Context, tx dbExecutor, memoIDs []int32) error {
 	for _, batch := range deleteUserBatches(memoIDs, deleteUserBatchSize) {
 		clause, args := deleteUserInClause(1, batch)
 		if _, err := tx.ExecContext(ctx, `DELETE FROM memo WHERE id IN `+clause, args...); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM memo_bookmark WHERE memo_id IN `+clause, args...); err != nil {
 			return err
 		}
 	}

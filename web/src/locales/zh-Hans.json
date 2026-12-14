@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "点赞",
+    "unlike": "取消赞",
+    "save": "收藏",
+    "remove": "取消收藏",
+    "bookmarks": "我的收藏",
+    "empty": "还没有收藏。点击动态下方的「收藏」，就能在这里找到它。"
+  },
+  "fnos": {
+    "mine": "我的相册",
+    "shared": "共享给我",
+    "preview": "仅缩略图",
+    "waiting": "已保存，等待收录或归册",
+    "indexed": "已收录",
+    "confirmed": "已加入相册",
+    "unknown": "文件已保存，归册状态待核对",
+    "unavailable": "来源不可用或无访问权限",
+    "directories": "飞牛已授权的文件夹",
+    "pair": "飞牛文件与照片网关中的关联码",
+    "upload": "上传到飞牛"
+  },
   "map": {
     "selection": "选中的 Memo",
     "loaded": "已加载 {{count}} 条",

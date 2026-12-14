@@ -14,9 +14,10 @@ export default function FnOSSection() {
   if (!config.data && !config.isError) return null;
 
   const address = draft ?? config.data?.url ?? "";
-  const native = config.data?.source === "photos";
+  const gateway = config.data?.source === "gateway";
+  const native = config.data?.source === "photos" || gateway;
   return (
-    <SettingGroup title="fnOS NAS" showSeparator>
+    <SettingGroup title={gateway ? `${t("setting.storage.current-storage")} · fnOS NAS` : "fnOS NAS"} showSeparator>
       {config.isError ? (
         <Button variant="neutral" onClick={() => config.refetch()}>
           {t("common.retry")}
@@ -42,7 +43,13 @@ export default function FnOSSection() {
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
-              placeholder={native ? "https://nas.example.test:5667/" : "https://nas.example.test:5006/Photos/Memos/"}
+              placeholder={
+                gateway
+                  ? "https://nas.example.test:18543/"
+                  : native
+                    ? "https://nas.example.test:5667/"
+                    : "https://nas.example.test:5006/Photos/Memos/"
+              }
               value={address}
               onChange={(event) => {
                 setDraft(event.target.value);

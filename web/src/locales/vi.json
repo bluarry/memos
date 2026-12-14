@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Thích",
+    "unlike": "Bỏ thích",
+    "save": "Lưu",
+    "remove": "Bỏ lưu",
+    "bookmarks": "Đã lưu",
+    "empty": "Chưa có ghi chú đã lưu"
+  },
+  "fnos": {
+    "mine": "Album của tôi",
+    "shared": "Được chia sẻ với tôi",
+    "preview": "Chỉ xem trước",
+    "waiting": "Đã lưu, chờ lập chỉ mục",
+    "indexed": "Đã lập chỉ mục",
+    "confirmed": "Đã thêm vào album",
+    "unknown": "Đã lưu, chưa rõ trạng thái",
+    "unavailable": "Nguồn không khả dụng hoặc không có quyền",
+    "directories": "Thư mục được cấp quyền",
+    "pair": "Mã ghép nối từ cổng fnOS",
+    "upload": "Tải lên fnOS"
+  },
   "about": {
     "documents": "Tài liệu",
     "github-repository": "Kho GitHub",

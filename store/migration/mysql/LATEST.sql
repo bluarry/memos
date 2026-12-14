@@ -164,3 +164,11 @@ CREATE TABLE `memo_embedding` (
   `embedding`       MEDIUMBLOB NOT NULL,
   `memo_updated_ts` BIGINT     NOT NULL
 );
+
+-- memo_bookmark
+CREATE TABLE memo_bookmark (
+  user_id INTEGER NOT NULL,
+  memo_id INTEGER NOT NULL,
+  PRIMARY KEY (user_id, memo_id),
+  INDEX idx_memo_bookmark_memo_id (memo_id)
+);

@@ -20,6 +20,7 @@ import (
 	"github.com/usememos/memos/internal/random"
 	apipb "github.com/usememos/memos/proto/gen/api"
 	storepb "github.com/usememos/memos/proto/gen/store"
+	"github.com/usememos/memos/provider/fnos"
 	"github.com/usememos/memos/store"
 )
 
@@ -278,6 +279,12 @@ func (s *APIService) GetAttachmentBlob(ctx context.Context, attachment *store.At
 // listed them without it.
 func (s *APIService) openAttachmentContent(ctx context.Context, attachment *store.Attachment) (io.ReadCloser, error) {
 	switch attachment.StorageType {
+	case storepb.AttachmentStorageType_FNOS:
+		viewer, err := s.fetchCurrentUser(ctx)
+		if err != nil || viewer == nil {
+			return nil, errors.New("fnOS viewer required")
+		}
+		return fnos.Open(ctx, s.Profile.Data, fnos.Subject(viewer.ID, viewer.CreatedTs), attachment.Reference)
 	case storepb.AttachmentStorageType_LOCAL:
 		attachmentPath := filepath.FromSlash(attachment.Reference)
 		if !filepath.IsAbs(attachmentPath) {

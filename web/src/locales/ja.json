@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "いいね",
+    "unlike": "いいねを取り消す",
+    "save": "保存",
+    "remove": "保存を解除",
+    "bookmarks": "保存済み",
+    "empty": "保存したメモはまだありません"
+  },
+  "fnos": {
+    "mine": "マイアルバム",
+    "shared": "共有されたアルバム",
+    "preview": "プレビューのみ",
+    "waiting": "保存済み、登録待ち",
+    "indexed": "登録済み",
+    "confirmed": "アルバムに追加済み",
+    "unknown": "保存済み、状態未確認",
+    "unavailable": "利用できないか、アクセス権がありません",
+    "directories": "アクセス許可済みのフォルダー",
+    "pair": "fnOS ゲートウェイの連携コード",
+    "upload": "fnOS にアップロード"
+  },
   "about": {
     "api-docs": "APIドキュメント",
     "api-docs-note": "RESTとgRPCのリファレンス",

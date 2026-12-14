@@ -59,6 +59,9 @@ func (s *APIService) SemanticSearchMemos(ctx context.Context, request *apipb.Sem
 		return nil, status.Errorf(codes.Internal, "%v", err)
 	}
 	memoFind := &store.FindMemo{Access: accessScope}
+	if request.BookmarkedOnly {
+		memoFind.BookmarkedBy = &user.ID
+	}
 	state := store.Normal
 	if request.State == apipb.State_ARCHIVED {
 		// Archived memos are only visible to their creator.

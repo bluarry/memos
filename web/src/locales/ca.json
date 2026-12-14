@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "M’agrada",
+    "unlike": "Ja no m’agrada",
+    "save": "Desa",
+    "remove": "Treu dels desats",
+    "bookmarks": "Desats",
+    "empty": "Encara no heu desat cap nota"
+  },
+  "fnos": {
+    "mine": "Els meus àlbums",
+    "shared": "Compartits amb mi",
+    "preview": "Només previsualització",
+    "waiting": "Desat, pendent d’indexació",
+    "indexed": "Indexat",
+    "confirmed": "Afegit a l’àlbum",
+    "unknown": "Desat, estat desconegut",
+    "unavailable": "Origen no disponible o accés denegat",
+    "directories": "Carpetes autoritzades",
+    "pair": "Codi d’enllaç de la passarel·la fnOS",
+    "upload": "Puja a fnOS"
+  },
   "about": {
     "documents": "Documents",
     "github-repository": "Repositori GitHub",

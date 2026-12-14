@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Gefällt mir",
+    "unlike": "Gefällt mir nicht mehr",
+    "save": "Merken",
+    "remove": "Nicht mehr merken",
+    "bookmarks": "Merkliste",
+    "empty": "Noch keine gemerkten Notizen"
+  },
+  "fnos": {
+    "mine": "Meine Alben",
+    "shared": "Mit mir geteilt",
+    "preview": "Nur Vorschau",
+    "waiting": "Gespeichert, Indexierung ausstehend",
+    "indexed": "Indiziert",
+    "confirmed": "Zum Album hinzugefügt",
+    "unknown": "Gespeichert, Status unbekannt",
+    "unavailable": "Quelle nicht verfügbar oder Zugriff verweigert",
+    "directories": "Freigegebene Ordner",
+    "pair": "Kopplungscode des fnOS-Gateways",
+    "upload": "Auf fnOS hochladen"
+  },
   "about": {
     "documents": "Dokumente",
     "github-repository": "GitHub Repo",

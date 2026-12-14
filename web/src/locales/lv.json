@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Patīk",
+    "unlike": "Vairs nepatīk",
+    "save": "Saglabāt",
+    "remove": "Noņemt no saglabātajiem",
+    "bookmarks": "Saglabātie",
+    "empty": "Vēl nav saglabātu piezīmju"
+  },
+  "fnos": {
+    "mine": "Mani albumi",
+    "shared": "Kopīgots ar mani",
+    "preview": "Tikai priekšskatījums",
+    "waiting": "Saglabāts, gaida indeksēšanu",
+    "indexed": "Indeksēts",
+    "confirmed": "Pievienots albumam",
+    "unknown": "Saglabāts, statuss nav zināms",
+    "unavailable": "Avots nav pieejams vai piekļuve liegta",
+    "directories": "Atļautās mapes",
+    "pair": "fnOS vārtejas savienošanas kods",
+    "upload": "Augšupielādēt fnOS"
+  },
   "about": {
     "documents": "Dokumenti",
     "github-repository": "GitHub Repo",

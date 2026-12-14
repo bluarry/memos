@@ -136,6 +136,9 @@ func memoWhere(ctx context.Context, find *store.FindMemo) ([]string, []any, erro
 		}
 		where = append(where, "memo.id IN ("+strings.Join(holders, ", ")+")")
 	}
+	if v := find.BookmarkedBy; v != nil {
+		where, args = append(where, "EXISTS (SELECT 1 FROM memo_bookmark b WHERE b.user_id = "+placeholder(len(args)+1)+" AND b.memo_id = memo.id)"), append(args, *v)
+	}
 	if v := find.UID; v != nil {
 		where, args = append(where, "memo.uid = "+placeholder(len(args)+1)), append(args, *v)
 	}
@@ -181,6 +184,16 @@ func memoWhere(ctx context.Context, find *store.FindMemo) ([]string, []any, erro
 		)`)
 	}
 	return where, args, nil
+}
+
+// SetMemoBookmark is idempotent for repeated saves and removals.
+func (d *DB) SetMemoBookmark(ctx context.Context, userID, memoID int32, saved bool) error {
+	if !saved {
+		_, err := d.db.ExecContext(ctx, "DELETE FROM memo_bookmark WHERE user_id = $1 AND memo_id = $2", userID, memoID)
+		return err
+	}
+	_, err := d.db.ExecContext(ctx, `INSERT INTO memo_bookmark (user_id, memo_id) SELECT u.id, m.id FROM "user" u JOIN memo m ON m.id = $1 WHERE u.id = $2 ON CONFLICT (user_id, memo_id) DO NOTHING`, memoID, userID)
+	return err
 }
 
 func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo, error) {
@@ -367,6 +380,9 @@ func (d *DB) DeleteMemo(ctx context.Context, delete *store.DeleteMemo) error {
 
 	if _, err := tx.ExecContext(ctx, "DELETE FROM memo WHERE id = "+placeholder(1), delete.ID); err != nil {
 		return errors.Wrap(err, "failed to delete memo")
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM memo_bookmark WHERE memo_id = "+placeholder(1), delete.ID); err != nil {
+		return errors.Wrap(err, "failed to delete memo bookmarks")
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM reaction WHERE memo_id = "+placeholder(1), delete.ID); err != nil {
 		return errors.Wrap(err, "failed to delete memo reactions")

@@ -18,6 +18,7 @@ import (
 
 	"github.com/usememos/memos/core/access"
 	"github.com/usememos/memos/internal/httphandler"
+	"github.com/usememos/memos/provider/fnos"
 )
 
 type fnosConfiguration struct {
@@ -26,6 +27,7 @@ type fnosConfiguration struct {
 	filename  string
 	library   fnosLibrary
 	native    *fnosNativePhotos
+	gateway   bool
 	transfers *semaphore.Weighted
 }
 
@@ -36,6 +38,9 @@ type fnosAddress struct {
 
 // RegisterFnOSRoutes exposes fnOS configuration and photos to authorized users.
 func (s *FileServerService) RegisterFnOSRoutes(mux *http.ServeMux) error {
+	if fnos.Enabled() {
+		return s.registerGateway(mux)
+	}
 	native, err := configureFnOSNativePhotos()
 	if err != nil {
 		return err
@@ -140,7 +145,7 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || json.Unmarshal(data, &input) != nil || input.URL == nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid fnOS address"}
 	}
-	root, err := parseFnOSAddress(*input.URL, c.native != nil)
+	root, err := parseFnOSAddress(*input.URL, c.native != nil || c.gateway)
 	if err != nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: err.Error()}
 	}
@@ -239,6 +244,9 @@ func (c *fnosConfiguration) address(root *url.URL) fnosAddress {
 	}
 	if c.native != nil {
 		address.Source = "photos"
+	}
+	if c.gateway {
+		address.Source = "gateway"
 	}
 	return address
 }

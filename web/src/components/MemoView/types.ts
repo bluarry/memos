@@ -1,10 +1,12 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Memo } from "@/types/proto/api/memo_service_pb";
 
 /** How the header names the memo's time: relative to now, or just the clock time for lists that already name the day. */
 export type MemoTimeDisplay = "relative" | "time";
 
 export interface MemoViewProps {
+  feedFooter?: ReactNode;
+  inlineComment?: boolean;
   memo: Memo;
   compact?: boolean;
   timeDisplay?: MemoTimeDisplay;
@@ -26,6 +28,7 @@ export interface MemoViewHandle {
 }
 
 export interface MemoHeaderProps {
+  feed?: boolean;
   cardRef?: RefObject<HTMLElement | null>;
   timeDisplay?: MemoTimeDisplay;
   showCreator?: boolean;
@@ -34,6 +37,7 @@ export interface MemoHeaderProps {
 }
 
 export interface MemoBodyProps {
+  feed?: boolean;
   compact?: boolean;
   /** Mirrors the header's: while editing, the session's timestamp row leads with the creator. */
   showCreator?: boolean;

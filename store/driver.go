@@ -29,6 +29,7 @@ type Driver interface {
 	ApplyMemoMutation(ctx context.Context, mutation *MemoMutation) error
 
 	// Memo model related methods.
+	SetMemoBookmark(ctx context.Context, userID, memoID int32, saved bool) error
 	CreateMemo(ctx context.Context, create *Memo) (*Memo, error)
 	ListMemos(ctx context.Context, find *FindMemo) ([]*Memo, error)
 	UpdateMemo(ctx context.Context, update *UpdateMemo) error

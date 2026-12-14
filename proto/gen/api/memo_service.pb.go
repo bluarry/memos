@@ -187,7 +187,10 @@ type Memo struct {
 	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// Output only. The number of comments directly on this memo that the caller
 	// can read.
-	CommentCount  int32 `protobuf:"varint,18,opt,name=comment_count,json=commentCount,proto3" json:"comment_count,omitempty"`
+	CommentCount int32 `protobuf:"varint,18,opt,name=comment_count,json=commentCount,proto3" json:"comment_count,omitempty"`
+	// Optional. The caller's private bookmark. Set through UpdateMemo with
+	// bookmarked as the only update path. Ignored on creation.
+	Bookmarked    bool `protobuf:"varint,19,opt,name=bookmarked,proto3" json:"bookmarked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -348,6 +351,13 @@ func (x *Memo) GetCommentCount() int32 {
 	return 0
 }
 
+func (x *Memo) GetBookmarked() bool {
+	if x != nil {
+		return x.Bookmarked
+	}
+	return false
+}
+
 // Request message for MemoService.ListMemos.
 type ListMemosRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -359,33 +369,30 @@ type ListMemosRequest struct {
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Optional. A CEL expression to filter memos. Combine terms with && and ||.
 	// Available fields:
-	//
-	//	name (string resource name; match several with
-	//	  `name in ["memos/abc", "memos/def"]`),
-	//	content (string), creator (string, e.g. "users/1"),
-	//	created_ts / updated_ts (timestamp), pinned (bool),
-	//	visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
-	//	space (string resource name, or null when the memo has no space;
-	//	  supports == and comparisons against null, e.g. space != null),
-	//	parent (string resource name of the memo this one comments on, or null
-	//	  for a top-level memo; supports == and comparisons against null),
-	//	tags (list<string>; match with `"work" in tags`, not `tag == "work"`),
-	//	has_task_list / has_link / has_code / has_incomplete_tasks (bool),
-	//	has_location (bool; true when the memo has a location attached),
-	//	has_attachments (bool; true when a file is attached to the memo),
-	//	has_image (bool; true when the content contains a Markdown image or an
-	//	  image file is attached).
-	//
+	//   name (string resource name; match several with
+	//     `name in ["memos/abc", "memos/def"]`),
+	//   content (string), creator (string, e.g. "users/1"),
+	//   created_ts / updated_ts (timestamp), pinned (bool),
+	//   visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
+	//   space (string resource name, or null when the memo has no space;
+	//     supports == and comparisons against null, e.g. space != null),
+	//   parent (string resource name of the memo this one comments on, or null
+	//     for a top-level memo; supports == and comparisons against null),
+	//   tags (list<string>; match with `"work" in tags`, not `tag == "work"`),
+	//   has_task_list / has_link / has_code / has_incomplete_tasks (bool),
+	//   has_location (bool; true when the memo has a location attached),
+	//   has_attachments (bool; true when a file is attached to the memo),
+	//   has_image (bool; true when the content contains a Markdown image or an
+	//     image file is attached).
 	// Note: the time fields here are created_ts / updated_ts, which differ from
 	// the create_time / update_time names used by order_by.
 	// Examples:
-	//
-	//	pinned == true && visibility == "PUBLIC"
-	//	space == "spaces/team" or space == null
-	//	parent == null (top-level memos only)
-	//	parent == "memos/abc" (the comments on one memo)
-	//	tags.exists(t, t == "urgent")
-	//	content.contains("roadmap") && created_ts > now - duration("168h")
+	//   pinned == true && visibility == "PUBLIC"
+	//   space == "spaces/team" or space == null
+	//   parent == null (top-level memos only)
+	//   parent == "memos/abc" (the comments on one memo)
+	//   tags.exists(t, t == "urgent")
+	//   content.contains("roadmap") && created_ts > now - duration("168h")
 	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// Optional. The order to sort results by, as a comma-separated list of
 	// fields following AIP-132. Defaults to "create_time desc".
@@ -399,9 +406,11 @@ type ListMemosRequest struct {
 	ShowDeleted bool `protobuf:"varint,5,opt,name=show_deleted,json=showDeleted,proto3" json:"show_deleted,omitempty"`
 	// Optional. The state of the memos to list. Defaults to NORMAL. Set to
 	// ARCHIVED to list the caller's own archived memos.
-	State         State `protobuf:"varint,6,opt,name=state,proto3,enum=memos.api.State" json:"state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	State State `protobuf:"varint,6,opt,name=state,proto3,enum=memos.api.State" json:"state,omitempty"`
+	// Optional. Only return readable memos bookmarked by the authenticated caller.
+	BookmarkedOnly bool `protobuf:"varint,7,opt,name=bookmarked_only,json=bookmarkedOnly,proto3" json:"bookmarked_only,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListMemosRequest) Reset() {
@@ -474,6 +483,13 @@ func (x *ListMemosRequest) GetState() State {
 		return x.State
 	}
 	return State_STATE_UNSPECIFIED
+}
+
+func (x *ListMemosRequest) GetBookmarkedOnly() bool {
+	if x != nil {
+		return x.BookmarkedOnly
+	}
+	return false
 }
 
 // Response message for MemoService.ListMemos.
@@ -642,7 +658,7 @@ type UpdateMemoRequest struct {
 	Memo *Memo `protobuf:"bytes,1,opt,name=memo,proto3" json:"memo,omitempty"`
 	// Required. The fields to update. Supported paths: content, visibility,
 	// space, pinned, state, create_time, update_time, location, attachments,
-	// relations.
+	// relations. To change only the caller's bookmark, use bookmarked alone.
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -766,9 +782,11 @@ type SemanticSearchMemosRequest struct {
 	Filter string `protobuf:"bytes,4,opt,name=filter,proto3" json:"filter,omitempty"`
 	// Optional. The state of the memos to search. Defaults to NORMAL. Set to
 	// ARCHIVED to search the caller's own archived memos.
-	State         State `protobuf:"varint,5,opt,name=state,proto3,enum=memos.api.State" json:"state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	State State `protobuf:"varint,5,opt,name=state,proto3,enum=memos.api.State" json:"state,omitempty"`
+	// Optional. Search only the caller's bookmarked memos.
+	BookmarkedOnly bool `protobuf:"varint,6,opt,name=bookmarked_only,json=bookmarkedOnly,proto3" json:"bookmarked_only,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SemanticSearchMemosRequest) Reset() {
@@ -834,6 +852,13 @@ func (x *SemanticSearchMemosRequest) GetState() State {
 		return x.State
 	}
 	return State_STATE_UNSPECIFIED
+}
+
+func (x *SemanticSearchMemosRequest) GetBookmarkedOnly() bool {
+	if x != nil {
+		return x.BookmarkedOnly
+	}
+	return false
 }
 
 // Response message for MemoService.SemanticSearchMemos.
@@ -2348,7 +2373,7 @@ var File_api_memo_service_proto protoreflect.FileDescriptor
 
 const file_api_memo_service_proto_rawDesc = "" +
 	"\n" +
-	"\x16api/memo_service.proto\x12\tmemos.api\x1a\x1capi/attachment_service.proto\x1a\x10api/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\t\n" +
+	"\x16api/memo_service.proto\x12\tmemos.api\x1a\x1capi/attachment_service.proto\x1a\x10api/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc0\t\n" +
 	"\x04Memo\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x120\n" +
 	"\acreator\x18\x02 \x01(\tB\x16\xe0A\x03\xfaA\x10\n" +
@@ -2375,7 +2400,10 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x01R\n" +
 	"updateTime\x12(\n" +
-	"\rcomment_count\x18\x12 \x01(\x05B\x03\xe0A\x03R\fcommentCount\x1a\xd6\x01\n" +
+	"\rcomment_count\x18\x12 \x01(\x05B\x03\xe0A\x03R\fcommentCount\x12#\n" +
+	"\n" +
+	"bookmarked\x18\x13 \x01(\bB\x03\xe0A\x01R\n" +
+	"bookmarked\x1a\xd6\x01\n" +
 	"\bProperty\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x19\n" +
 	"\bhas_link\x18\x02 \x01(\bR\ahasLink\x12\x19\n" +
@@ -2386,7 +2414,7 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"\x0ememos.api/Memo\x12\fmemos/{memo}*\x05memos2\x04memoB\b\n" +
 	"\x06_spaceB\v\n" +
 	"\t_locationB\t\n" +
-	"\a_parent\"\xea\x01\n" +
+	"\a_parent\"\x98\x02\n" +
 	"\x10ListMemosRequest\x12 \n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x03\xe0A\x01R\bpageSize\x12\"\n" +
 	"\n" +
@@ -2394,7 +2422,8 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"\x06filter\x18\x03 \x01(\tB\x03\xe0A\x01R\x06filter\x12\x1e\n" +
 	"\border_by\x18\x04 \x01(\tB\x03\xe0A\x01R\aorderBy\x12&\n" +
 	"\fshow_deleted\x18\x05 \x01(\bB\x03\xe0A\x01R\vshowDeleted\x12+\n" +
-	"\x05state\x18\x06 \x01(\x0e2\x10.memos.api.StateB\x03\xe0A\x01R\x05state\"b\n" +
+	"\x05state\x18\x06 \x01(\x0e2\x10.memos.api.StateB\x03\xe0A\x01R\x05state\x12,\n" +
+	"\x0fbookmarked_only\x18\a \x01(\bB\x03\xe0A\x01R\x0ebookmarkedOnly\"b\n" +
 	"\x11ListMemosResponse\x12%\n" +
 	"\x05memos\x18\x01 \x03(\v2\x0f.memos.api.MemoR\x05memos\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"<\n" +
@@ -2411,14 +2440,15 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"\x11DeleteMemoRequest\x12*\n" +
 	"\x04name\x18\x01 \x01(\tB\x16\xe0A\x02\xfaA\x10\n" +
 	"\x0ememos.api/MemoR\x04name\x12\x19\n" +
-	"\x05force\x18\x02 \x01(\bB\x03\xe0A\x01R\x05force\"\xc7\x01\n" +
+	"\x05force\x18\x02 \x01(\bB\x03\xe0A\x01R\x05force\"\xf5\x01\n" +
 	"\x1aSemanticSearchMemosRequest\x12\x19\n" +
 	"\x05query\x18\x01 \x01(\tB\x03\xe0A\x02R\x05query\x12 \n" +
 	"\tpage_size\x18\x02 \x01(\x05B\x03\xe0A\x01R\bpageSize\x12\"\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\x03\xe0A\x01R\tpageToken\x12\x1b\n" +
 	"\x06filter\x18\x04 \x01(\tB\x03\xe0A\x01R\x06filter\x12+\n" +
-	"\x05state\x18\x05 \x01(\x0e2\x10.memos.api.StateB\x03\xe0A\x01R\x05state\"l\n" +
+	"\x05state\x18\x05 \x01(\x0e2\x10.memos.api.StateB\x03\xe0A\x01R\x05state\x12,\n" +
+	"\x0fbookmarked_only\x18\x06 \x01(\bB\x03\xe0A\x01R\x0ebookmarkedOnly\"l\n" +
 	"\x1bSemanticSearchMemosResponse\x12%\n" +
 	"\x05memos\x18\x01 \x03(\v2\x0f.memos.api.MemoR\x05memos\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"u\n" +

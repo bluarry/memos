@@ -25,6 +25,14 @@ describe("chunked attachment uploads", () => {
     }));
   });
 
+  it("resumes a named upload at the gateway's confirmed offset", async () => {
+    uploadAttachment.mockResolvedValueOnce({ uploadId: "resumed", maxChunkSize: 3, committedSize: 3n });
+    const local = localFile("abcdef");
+    const slice = vi.spyOn(local.file, "slice");
+    await expect(uploadService.uploadFile({ ...local, attachmentId: "stable-attachment" })).resolves.toEqual(attachment);
+    expect(slice.mock.calls).toEqual([[3, 6]]);
+  });
+
   it("reads only file slices and writes consecutive offsets", async () => {
     const local = localFile("abcdefgh");
     const wholeFileRead = vi.spyOn(local.file, "arrayBuffer").mockRejectedValue(new Error("must not read the whole file"));

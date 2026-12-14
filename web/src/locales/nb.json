@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Liker",
+    "unlike": "Fjern likerklikk",
+    "save": "Lagre",
+    "remove": "Fjern fra lagrede",
+    "bookmarks": "Lagrede",
+    "empty": "Ingen lagrede notater ennå"
+  },
+  "fnos": {
+    "mine": "Mine album",
+    "shared": "Delt med meg",
+    "preview": "Kun forhåndsvisning",
+    "waiting": "Lagret, venter på indeksering",
+    "indexed": "Indeksert",
+    "confirmed": "Lagt til i album",
+    "unknown": "Lagret, ukjent status",
+    "unavailable": "Kilden er utilgjengelig eller tilgang nektet",
+    "directories": "Godkjente mapper",
+    "pair": "Paringskode fra fnOS-gatewayen",
+    "upload": "Last opp til fnOS"
+  },
   "about": {
     "documents": "Dokumenter",
     "github-repository": "GitHub Repo",

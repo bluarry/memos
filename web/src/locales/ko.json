@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "좋아요",
+    "unlike": "좋아요 취소",
+    "save": "저장",
+    "remove": "저장 취소",
+    "bookmarks": "저장한 메모",
+    "empty": "아직 저장한 메모가 없습니다"
+  },
+  "fnos": {
+    "mine": "내 앨범",
+    "shared": "공유받은 앨범",
+    "preview": "미리보기만",
+    "waiting": "저장됨, 색인 대기 중",
+    "indexed": "색인 완료",
+    "confirmed": "앨범에 추가됨",
+    "unknown": "저장됨, 상태 확인 필요",
+    "unavailable": "소스를 사용할 수 없거나 접근 권한이 없습니다",
+    "directories": "승인된 폴더",
+    "pair": "fnOS 게이트웨이 연결 코드",
+    "upload": "fnOS에 업로드"
+  },
   "about": {
     "documents": "문서",
     "github-repository": "GitHub 저장소",

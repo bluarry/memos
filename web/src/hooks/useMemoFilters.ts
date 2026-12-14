@@ -16,6 +16,7 @@ export interface UseMemoFiltersOptions {
   creatorName?: string;
   includeMemoViews?: boolean;
   includePinned?: boolean;
+  topLevelOnly?: boolean;
   visibilities?: Visibility[];
 }
 
@@ -120,6 +121,7 @@ export const useMemoFilters = (options: UseMemoFiltersOptions = {}): string | un
   // The sidebar calendar buckets days by this basis, so a picked day must select on it too.
   const { timeBasis } = useView();
   const { includeComments } = useDevicePreferences();
+  const topLevelOnly = options.topLevelOnly || !includeComments;
 
   return useMemo(
     () =>
@@ -130,8 +132,8 @@ export const useMemoFilters = (options: UseMemoFiltersOptions = {}): string | un
         selectedMemoViewFilter: includeMemoViews ? selectedMemoViewFilter : undefined,
         visibilities,
         timeBasis,
-        topLevelOnly: !includeComments,
+        topLevelOnly,
       }),
-    [creatorName, filters, includePinned, includeMemoViews, selectedMemoViewFilter, visibilities, timeBasis, includeComments],
+    [creatorName, filters, includePinned, includeMemoViews, selectedMemoViewFilter, visibilities, timeBasis, topLevelOnly],
   );
 };

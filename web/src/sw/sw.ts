@@ -247,6 +247,7 @@ async function trimImages(cache: Cache) {
 /** Only a complete, same-origin image of a modest size. A redirect to external storage is opaque and is left alone. */
 async function isStorableImage(response: Response): Promise<boolean> {
   if (response.status !== 200 || response.type !== "basic") return false;
+  if (response.headers.get("X-FnOS-Storage") === "1") return false;
   if (!(response.headers.get("content-type") ?? "").startsWith("image/")) return false;
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > 0) return declared <= IMAGE_MAX_BYTES;

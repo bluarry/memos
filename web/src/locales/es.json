@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Me gusta",
+    "unlike": "Ya no me gusta",
+    "save": "Guardar",
+    "remove": "Quitar de guardados",
+    "bookmarks": "Guardados",
+    "empty": "Aún no hay notas guardadas"
+  },
+  "fnos": {
+    "mine": "Mis álbumes",
+    "shared": "Compartidos conmigo",
+    "preview": "Solo vista previa",
+    "waiting": "Guardado, pendiente de indexación",
+    "indexed": "Indexado",
+    "confirmed": "Añadido al álbum",
+    "unknown": "Guardado, estado desconocido",
+    "unavailable": "Origen no disponible o acceso denegado",
+    "directories": "Carpetas autorizadas",
+    "pair": "Código de vinculación de la puerta de enlace de fnOS",
+    "upload": "Subir a fnOS"
+  },
   "about": {
     "documents": "Documentos",
     "github-repository": "Repositorio GitHub",

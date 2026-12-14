@@ -119,6 +119,32 @@ func TestDeleteMemoStore(t *testing.T) {
 	ts.Close()
 }
 
+func TestMemoBookmarks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	ts := NewTestingStore(ctx, t)
+	defer ts.Close()
+	user, err := createTestingHostUser(ctx, ts)
+	require.NoError(t, err)
+	memo, err := ts.CreateMemo(ctx, &store.Memo{UID: "bookmark-memo", CreatorID: user.ID, Content: "a saved note", Visibility: store.Public})
+	require.NoError(t, err)
+	find := &store.FindMemo{BookmarkedBy: &user.ID, Filters: []string{"content.contains(\"saved\")"}}
+	for _, saved := range []bool{true, true, false, false, true} {
+		require.NoError(t, ts.SetMemoBookmark(ctx, user.ID, memo.ID, saved))
+		ids, err := ts.ListMemoIDs(ctx, find)
+		require.NoError(t, err)
+		if saved {
+			require.Equal(t, []int32{memo.ID}, ids)
+		} else {
+			require.Empty(t, ids)
+		}
+	}
+	require.NoError(t, ts.DeleteMemo(ctx, &store.DeleteMemo{ID: memo.ID}))
+	memos, err := ts.ListMemos(ctx, find)
+	require.NoError(t, err)
+	require.Empty(t, memos)
+}
+
 func TestListMemoIDs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

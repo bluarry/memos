@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useInstance } from "@/contexts/InstanceContext";
 import { isFieldManaged, useManagedResource } from "@/hooks/useConfigurationQueries";
+import { useFnOSConfiguration } from "@/hooks/useFnOSPhotos";
 import {
   InstanceSetting_Key,
   InstanceSetting_Storage,
@@ -266,6 +267,13 @@ const StorageSection = () => {
     });
   };
 
+  const { config } = useFnOSConfiguration();
+  if (config.data?.source === "gateway")
+    return (
+      <SettingSection title={t("setting.storage.label")}>
+        <FnOSSection />
+      </SettingSection>
+    );
   return (
     <SettingSection title={t("setting.storage.label")}>
       <SettingGroup

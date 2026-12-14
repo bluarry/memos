@@ -31,6 +31,8 @@ const (
 	AttachmentStorageType_S3 AttachmentStorageType = 2
 	// Attachment is stored in an external storage. The reference is a URL.
 	AttachmentStorageType_EXTERNAL AttachmentStorageType = 3
+	// FNOS holds an opaque gateway reference, never a URL or a filesystem path.
+	AttachmentStorageType_FNOS AttachmentStorageType = 4
 )
 
 // Enum value maps for AttachmentStorageType.
@@ -40,12 +42,14 @@ var (
 		1: "LOCAL",
 		2: "S3",
 		3: "EXTERNAL",
+		4: "FNOS",
 	}
 	AttachmentStorageType_value = map[string]int32{
 		"ATTACHMENT_STORAGE_TYPE_UNSPECIFIED": 0,
 		"LOCAL":                               1,
 		"S3":                                  2,
 		"EXTERNAL":                            3,
+		"FNOS":                                4,
 	}
 )
 
@@ -832,12 +836,13 @@ const file_store_attachment_proto_rawDesc = "" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1d\n" +
 	"\n" +
 	"storage_id\x18\x03 \x01(\tR\tstorageIdB\t\n" +
-	"\apayload*a\n" +
+	"\apayload*k\n" +
 	"\x15AttachmentStorageType\x12'\n" +
 	"#ATTACHMENT_STORAGE_TYPE_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05LOCAL\x10\x01\x12\x06\n" +
 	"\x02S3\x10\x02\x12\f\n" +
-	"\bEXTERNAL\x10\x03*h\n" +
+	"\bEXTERNAL\x10\x03\x12\b\n" +
+	"\x04FNOS\x10\x04*h\n" +
 	"\x11MotionMediaFamily\x12#\n" +
 	"\x1fMOTION_MEDIA_FAMILY_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10APPLE_LIVE_PHOTO\x10\x01\x12\x18\n" +

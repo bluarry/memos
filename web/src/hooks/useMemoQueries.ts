@@ -542,10 +542,13 @@ export function useUpdateMemo(name: string | undefined) {
           });
         }
       }
-      // Invalidate user stats
-      queryClient.invalidateQueries({ queryKey: userKeys.stats() });
-      // Placement changes move linked attachments between scoped libraries.
-      queryClient.invalidateQueries({ queryKey: attachmentKeys.lists() });
+      if (updateMask.includes("bookmarked")) {
+        void queryClient.invalidateQueries({ queryKey: [...memoKeys.all, "semanticSearch"] });
+      } else {
+        // A personal bookmark changes neither the author statistics nor the attachment library.
+        queryClient.invalidateQueries({ queryKey: userKeys.stats() });
+        queryClient.invalidateQueries({ queryKey: attachmentKeys.lists() });
+      }
       // Update cache with server response, under the patches of the updates queued behind this one
       const memo = rebaseQueued(updatedMemo, queued);
       queryClient.setQueryData(memoKeys.detail(updatedMemo.name), memo);

@@ -43,9 +43,22 @@ docker run -d \
   neosmemo/memos:stable
 ```
 
-Open http://localhost:5230 and create the first account. Everything Memos keeps is in `~/.memos`, so back up that one folder.
+Open http://localhost:5230 and create the first account. With this default configuration, back up `~/.memos`.
 
 Other ways to run Memos, including Docker Compose, Kubernetes, and a plain binary, are in the [deployment guide](https://usememos.com/docs/deploy).
+
+## fnOS NAS integration (awaiting device validation)
+
+The [FPK gateway integration](server/fileserver/README.md#fnos-photos) requires a gateway-enabled build of this fork
+and a separate native fnOS app. The quick start above runs the upstream image.
+
+In the editor, **＋ → fnOS NAS** lets a paired user select existing images or upload files to their default fnOS
+directory. Memos keeps attachment metadata and references. Back up the source files and gateway mappings as well.
+Local tests used simulated fnOS permissions and Photos responses. **Access to real named albums is still blocked
+on user-level Photos authorization.**
+
+See the [接入设计](docs/design/fnos-photo-picker.md), [隔离环境验证方案](docs/design/fnos-photo-validation.md)
+and [发现页与评论附件联合验收](docs/design/explore-feed.md) for the current test scope.
 
 ## Upgrading
 

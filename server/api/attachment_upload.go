@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/usememos/memos/internal/ratelimit"
 	apipb "github.com/usememos/memos/proto/gen/api"
+	"github.com/usememos/memos/provider/fnos"
 	"github.com/usememos/memos/store"
 )
 
@@ -66,6 +68,13 @@ func (s *APIService) UploadAttachment(ctx context.Context, request *apipb.Upload
 			return nil, err
 		}
 		upload.mu.Lock()
+		if upload.buffer != nil && !upload.state.replace {
+			if err := s.gatewayChunk(ctx, upload, "POST", 0, nil); err != nil {
+				upload.expireTime = time.Time{}
+				upload.mu.Unlock()
+				return nil, err
+			}
+		}
 	case *apipb.UploadAttachmentRequest_UploadId:
 		id = u.UploadId
 		upload, err = s.attachmentUploads.resume(id, user.ID)
@@ -78,6 +87,14 @@ func (s *APIService) UploadAttachment(ctx context.Context, request *apipb.Upload
 	defer upload.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, status.FromContextError(err).Err()
+	}
+	if upload.buffer != nil && !upload.state.replace && len(request.Data) > 0 && request.WriteOffset == upload.committedSize {
+		if int64(len(request.Data)) > upload.totalSize-upload.committedSize {
+			return nil, status.Errorf(codes.InvalidArgument, "data exceeds total_size")
+		}
+		if err := s.gatewayChunk(ctx, upload, "PATCH", request.WriteOffset, request.Data); err != nil {
+			return nil, err
+		}
 	}
 	if err := upload.write(request.WriteOffset, request.Data, request.FinishWrite); err != nil {
 		return nil, err
@@ -94,7 +111,15 @@ func (s *APIService) UploadAttachment(ctx context.Context, request *apipb.Upload
 		attachment, err = s.finishAttachmentUpload(ctx, upload)
 		if err == nil {
 			upload.complete = true
-			os.Remove(upload.path)
+			if upload.buffer != nil {
+				if !upload.state.replace {
+					_ = s.gatewayChunk(ctx, upload, "DELETE", 0, nil)
+				}
+				upload.buffer = nil
+				upload.buffered.Store(false)
+			} else {
+				os.Remove(upload.path)
+			}
 		} else if isQuotaExceeded(err) {
 			// A refused upload cannot succeed by retrying the finish: drop its
 			// bytes and revoke it, so nothing of it stays stored.
@@ -162,7 +187,22 @@ func (s *APIService) startAttachmentUpload(ctx context.Context, request *apipb.U
 	if replaced != nil {
 		state.uid, state.replace = replaced.UID, true
 	}
-	return s.attachmentUploads.create(s.Profile.Data, attachmentUploadTempPrefix, ownerID, spec.TotalSize, state)
+	if fnos.Enabled() && spec.TotalSize > fnos.MaxSize {
+		return "", nil, status.Errorf(codes.ResourceExhausted, "fnOS attachment too large")
+	}
+	return s.attachmentUploads.allocate(s.Profile.Data, attachmentUploadTempPrefix, ownerID, spec.TotalSize, state, fnos.Enabled())
+}
+
+// Keep the existing MIME, motion and EXIF processing path without writing NAS data locally.
+func attachmentSourceForUpload(upload *attachmentUpload) (attachmentSource, func(), error) {
+	if upload.buffer != nil {
+		return bytes.NewReader(upload.buffer), func() {}, nil
+	}
+	f, err := os.Open(upload.path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return f, func() { f.Close() }, nil
 }
 
 func (s *APIService) finishAttachmentUpload(ctx context.Context, upload *attachmentUpload) (*apipb.Attachment, error) {
@@ -192,11 +232,11 @@ func (s *APIService) finishAttachmentUpload(ctx context.Context, upload *attachm
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get storage setting: %v", err)
 	}
-	file, err := os.Open(upload.path)
+	file, closeFile, err := attachmentSourceForUpload(upload)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to open upload file: %v", err)
 	}
-	defer file.Close()
+	defer closeFile()
 	metadata := proto.CloneOf(upload.state.metadata)
 	metadata.Content = make([]byte, min(upload.totalSize, 512))
 	if _, err := io.ReadFull(file, metadata.Content); err != nil {

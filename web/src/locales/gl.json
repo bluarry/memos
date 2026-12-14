@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Gústame",
+    "unlike": "Xa non me gusta",
+    "save": "Gardar",
+    "remove": "Quitar dos gardados",
+    "bookmarks": "Gardados",
+    "empty": "Aínda non hai notas gardadas"
+  },
+  "fnos": {
+    "mine": "Os meus álbums",
+    "shared": "Compartidos comigo",
+    "preview": "Só vista previa",
+    "waiting": "Gardado, pendente de indexación",
+    "indexed": "Indexado",
+    "confirmed": "Engadido ao álbum",
+    "unknown": "Gardado, estado descoñecido",
+    "unavailable": "Orixe non dispoñible ou acceso denegado",
+    "directories": "Cartafoles autorizados",
+    "pair": "Código de vinculación da pasarela fnOS",
+    "upload": "Subir a fnOS"
+  },
   "about": {
     "documents": "Documentos",
     "github-repository": "Repositorio GitHub",

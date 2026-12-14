@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Bəyən",
+    "unlike": "Bəyənməni sil",
+    "save": "Saxla",
+    "remove": "Saxlanılanlardan sil",
+    "bookmarks": "Saxladıqlarım",
+    "empty": "Hələ qeyd saxlanılmayıb"
+  },
+  "fnos": {
+    "mine": "Albomlarım",
+    "shared": "Mənimlə paylaşılanlar",
+    "preview": "Yalnız önbaxış",
+    "waiting": "Saxlanıldı, indekslənir",
+    "indexed": "İndeksləndi",
+    "confirmed": "Alboma əlavə edildi",
+    "unknown": "Saxlanıldı, vəziyyət bilinmir",
+    "unavailable": "Mənbə əlçatan deyil və ya icazə yoxdur",
+    "directories": "İcazəli qovluqlar",
+    "pair": "fnOS şlüzünün qoşulma kodu",
+    "upload": "fnOS-a yüklə"
+  },
   "map": {
     "selection": "Seçilmiş qeydlər",
     "loaded": "{{count}} qeyd yükləndi",

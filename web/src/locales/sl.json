@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Všeč mi je",
+    "unlike": "Odstrani všeček",
+    "save": "Shrani",
+    "remove": "Odstrani iz shranjenih",
+    "bookmarks": "Shranjeno",
+    "empty": "Ni še shranjenih zapiskov"
+  },
+  "fnos": {
+    "mine": "Moji albumi",
+    "shared": "V skupni rabi z mano",
+    "preview": "Samo predogled",
+    "waiting": "Shranjeno, čakanje na indeksiranje",
+    "indexed": "Indeksirano",
+    "confirmed": "Dodano v album",
+    "unknown": "Shranjeno, neznano stanje",
+    "unavailable": "Vir ni na voljo ali dostop zavrnjen",
+    "directories": "Dovoljene mape",
+    "pair": "Koda za seznanjanje s prehoda fnOS",
+    "upload": "Naloži v fnOS"
+  },
   "about": {
     "documents": "Dokumenti",
     "github-repository": "GitHub Repo",

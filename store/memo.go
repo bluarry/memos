@@ -70,8 +70,10 @@ type Memo struct {
 }
 
 type FindMemo struct {
-	ID  *int32
-	UID *string
+	// BookmarkedBy intersects the other filters with a user's private bookmarks.
+	BookmarkedBy *int32
+	ID           *int32
+	UID          *string
 
 	IDList  []int32
 	UIDList []string
@@ -267,6 +269,11 @@ func (s *Store) ListMemos(ctx context.Context, find *FindMemo) ([]*Memo, error) 
 // row status and Space.
 func (s *Store) CountUserMemos(ctx context.Context, creatorID int32) (int64, error) {
 	return s.driver.CountUserMemos(ctx, creatorID)
+}
+
+// SetMemoBookmark updates a reader's private bookmark without editing the memo.
+func (s *Store) SetMemoBookmark(ctx context.Context, userID, memoID int32, saved bool) error {
+	return s.driver.SetMemoBookmark(ctx, userID, memoID, saved)
 }
 
 // ListMemoIDs lists, in ascending order, the ID of every memo find describes.

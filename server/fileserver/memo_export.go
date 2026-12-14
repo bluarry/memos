@@ -14,6 +14,7 @@ import (
 	"github.com/usememos/memos/core/memoexport"
 	"github.com/usememos/memos/internal/httphandler"
 	"github.com/usememos/memos/internal/ratelimit"
+	"github.com/usememos/memos/server/auth"
 	"github.com/usememos/memos/store"
 )
 
@@ -77,7 +78,7 @@ func (s *FileServerService) serveMemoExport(w http.ResponseWriter, r *http.Reque
 	}
 
 	body := &commitOnWrite{ResponseWriter: w}
-	if err := s.MemoExporter.WriteMemoExport(ctx, user, body, exportTime); err != nil {
+	if err := s.MemoExporter.WriteMemoExport(auth.SetUserInContext(ctx, caller, ""), user, body, exportTime); err != nil {
 		// Before the first byte this becomes a JSON 500, which the handler
 		// wrapper logs and strips the archive headers from. After it, the
 		// response is already committed and the client receives a truncated

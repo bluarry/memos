@@ -24,6 +24,7 @@ import { useFileUpload, useLinkMemo, useLocation } from "../hooks";
 import { useEditorContext, useEditorSelector } from "../state";
 import type { InsertMenuProps } from "../types";
 import type { LocalFile } from "../types/attachment";
+import { FnOSGatewayDialog } from "./FnOSGatewayDialog";
 import { FnOSPhotoDialog } from "./FnOSPhotoDialog";
 
 const InsertMenu = (props: InsertMenuProps) => {
@@ -214,7 +215,16 @@ const InsertMenu = (props: InsertMenuProps) => {
         accept="image/*"
       />
 
-      {fnosAvailable && fnosDialogOpen && (
+      {fnosAvailable === "gateway" && fnosDialogOpen && (
+        <FnOSGatewayDialog
+          onClose={() => setFnOSDialogOpen(false)}
+          onAdd={(photos) => {
+            const { metadata } = getState();
+            dispatch(actions.setMetadata({ attachments: [...metadata.attachments, ...photos] }));
+          }}
+        />
+      )}
+      {fnosAvailable && fnosAvailable !== "gateway" && fnosDialogOpen && (
         <FnOSPhotoDialog
           native={fnosAvailable !== true}
           canUpload={fnosAvailable !== "photos"}

@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Tykkää",
+    "unlike": "Poista tykkäys",
+    "save": "Tallenna",
+    "remove": "Poista tallennetuista",
+    "bookmarks": "Tallennetut",
+    "empty": "Ei vielä tallennettuja muistiinpanoja"
+  },
+  "fnos": {
+    "mine": "Omat albumit",
+    "shared": "Jaettu kanssani",
+    "preview": "Vain esikatselu",
+    "waiting": "Tallennettu, odottaa indeksointia",
+    "indexed": "Indeksoitu",
+    "confirmed": "Lisätty albumiin",
+    "unknown": "Tallennettu, tila tuntematon",
+    "unavailable": "Lähde puuttuu tai pääsy estetty",
+    "directories": "Sallitut kansiot",
+    "pair": "fnOS-yhdyskäytävän parituskoodi",
+    "upload": "Lähetä fnOS:ään"
+  },
   "about": {
     "documents": "Asiakirjat",
     "github-repository": "GitHub Repo",

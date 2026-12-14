@@ -18,6 +18,7 @@ const Archived = lazyWithReload(() => import("@/pages/Archived"));
 const AuthCallback = lazyWithReload(() => import("@/pages/AuthCallback"));
 const MemoMap = lazyWithReload(() => import("@/pages/Map"));
 const Calendar = lazyWithReload(() => import("@/pages/Calendar"));
+const Explore = lazyWithReload(() => import("@/pages/Explore"));
 const Home = lazyWithReload(() => import("@/pages/Home"));
 // A signed-in user's Home composes at once, so the page's code arrives together with the
 // editing session's and the composer renders with the page, never after it.
@@ -43,11 +44,12 @@ const HomeRoute = () => {
   return currentUser ? <ComposingHome /> : <Home />;
 };
 
-const ExploreRoute = () => {
+const ExploreRoute = ({ feed = false }: { feed?: boolean }) => {
   const currentUser = useCurrentUser();
   const location = useLocation();
   const search = withCollectionCreator(location.search);
   if (search !== location.search) return <Navigate to={{ pathname: location.pathname, search, hash: location.hash }} replace />;
+  if (feed) return <Explore />;
   return currentUser ? <ComposingHome /> : <Home />;
 };
 
@@ -101,7 +103,7 @@ export const routeConfig: RouteObject[] = [
                 element: <RequireInstanceInitializationRoute />,
                 children: [{ path: Routes.ABOUT, element: <About /> }],
               },
-              { path: Routes.EXPLORE, element: <ExploreRoute /> },
+              { path: Routes.EXPLORE, element: <ExploreRoute feed /> },
               { path: "memos/:uid", element: <MemoDetail /> },
               { path: "memos/shares/:token", element: <MemoDetail /> },
               // Like Timeline, the calendar is public: guests see the memos readable to them.

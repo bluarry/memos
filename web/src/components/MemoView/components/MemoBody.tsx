@@ -28,7 +28,7 @@ const BlurOverlay: React.FC<{ onClick?: () => void }> = ({ onClick }) => {
   );
 };
 
-const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator }) => {
+const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator, feed }) => {
   const {
     memo,
     creator,
@@ -118,7 +118,10 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator }) => {
         {blurred && !showBlurredContent && <BlurOverlay onClick={toggleBlurVisibility} />}
       </div>
 
-      <MemoReactionListView memo={memo} reactions={memo.reactions} />
+      <MemoReactionListView
+        memo={memo}
+        reactions={feed ? memo.reactions.filter((reaction) => reaction.reactionType !== "👍") : memo.reactions}
+      />
     </div>
   );
 };

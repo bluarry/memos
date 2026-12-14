@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Vind ik leuk",
+    "unlike": "Niet meer leuk",
+    "save": "Bewaren",
+    "remove": "Niet meer bewaren",
+    "bookmarks": "Bewaard",
+    "empty": "Nog geen bewaarde notities"
+  },
+  "fnos": {
+    "mine": "Mijn albums",
+    "shared": "Gedeeld met mij",
+    "preview": "Alleen voorbeeld",
+    "waiting": "Opgeslagen, wacht op indexering",
+    "indexed": "Geïndexeerd",
+    "confirmed": "Aan album toegevoegd",
+    "unknown": "Opgeslagen, status onbekend",
+    "unavailable": "Bron niet beschikbaar of toegang geweigerd",
+    "directories": "Toegestane mappen",
+    "pair": "Koppelcode van de fnOS-gateway",
+    "upload": "Uploaden naar fnOS"
+  },
   "about": {
     "documents": "Documenten",
     "github-repository": "GitHub Repo",

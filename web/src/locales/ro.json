@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Îmi place",
+    "unlike": "Nu-mi mai place",
+    "save": "Salvează",
+    "remove": "Șterge din salvate",
+    "bookmarks": "Salvate",
+    "empty": "Nu există încă notițe salvate"
+  },
+  "fnos": {
+    "mine": "Albumele mele",
+    "shared": "Partajate cu mine",
+    "preview": "Doar previzualizare",
+    "waiting": "Salvat, se așteaptă indexarea",
+    "indexed": "Indexat",
+    "confirmed": "Adăugat în album",
+    "unknown": "Salvat, stare necunoscută",
+    "unavailable": "Sursă indisponibilă sau acces refuzat",
+    "directories": "Dosare autorizate",
+    "pair": "Cod de asociere de la gateway-ul fnOS",
+    "upload": "Încarcă în fnOS"
+  },
   "about": {
     "documents": "Documente",
     "github-repository": "GitHub Repo",

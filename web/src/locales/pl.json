@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Lubię to",
+    "unlike": "Cofnij polubienie",
+    "save": "Zapisz",
+    "remove": "Usuń z zapisanych",
+    "bookmarks": "Zapisane",
+    "empty": "Brak zapisanych notatek"
+  },
+  "fnos": {
+    "mine": "Moje albumy",
+    "shared": "Udostępnione mi",
+    "preview": "Tylko podgląd",
+    "waiting": "Zapisano, oczekiwanie na indeksację",
+    "indexed": "Zindeksowano",
+    "confirmed": "Dodano do albumu",
+    "unknown": "Zapisano, stan nieznany",
+    "unavailable": "Źródło niedostępne lub brak dostępu",
+    "directories": "Autoryzowane foldery",
+    "pair": "Kod parowania z bramy fnOS",
+    "upload": "Prześlij do fnOS"
+  },
   "about": {
     "documents": "Dokumenty",
     "github-repository": "Repozytorium GitHub",

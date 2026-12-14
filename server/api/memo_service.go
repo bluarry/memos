@@ -124,6 +124,12 @@ func (s *APIService) ListMemos(ctx context.Context, request *apipb.ListMemosRequ
 		return nil, status.Errorf(codes.Unauthenticated, "user not authenticated")
 	}
 	memoFind.Access = accessScope
+	if request.BookmarkedOnly {
+		if currentUser == nil {
+			return nil, status.Errorf(codes.Unauthenticated, "bookmarks require authentication")
+		}
+		memoFind.BookmarkedBy = &currentUser.ID
+	}
 
 	if request.State == apipb.State_ARCHIVED {
 		state := store.Archived
@@ -205,6 +211,29 @@ func (s *APIService) ListMemos(ctx context.Context, request *apipb.ListMemosRequ
 	return response, nil
 }
 
+// memoBookmarks loads the viewer's flags in one query for the whole page.
+func (s *APIService) memoBookmarks(ctx context.Context, ids []int32) (map[int32]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	user, err := s.fetchCurrentUser(ctx)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get user")
+	}
+	if user == nil {
+		return nil, nil
+	}
+	saved, err := s.Store.ListMemoIDs(ctx, &store.FindMemo{IDList: ids, BookmarkedBy: &user.ID})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list bookmarks")
+	}
+	flags := make(map[int32]bool, len(saved))
+	for _, id := range saved {
+		flags[id] = true
+	}
+	return flags, nil
+}
+
 // convertMemosFromStore converts memos for a list response, loading their
 // reactions, attachments, relations, comment counts and creators in batches.
 // A memo whose creator no longer exists is left out.
@@ -217,6 +246,11 @@ func (s *APIService) convertMemosFromStore(ctx context.Context, memos []*store.M
 
 	for _, m := range memos {
 		memoIDs = append(memoIDs, m.ID)
+	}
+
+	bookmarks, err := s.memoBookmarks(ctx, memoIDs)
+	if err != nil {
+		return nil, err
 	}
 
 	// REACTIONS
@@ -275,6 +309,7 @@ func (s *APIService) convertMemosFromStore(ctx context.Context, memos []*store.M
 			return nil, errors.Wrap(err, "failed to convert memo")
 		}
 		memoMessage.CommentCount = commentCounts[memo.ID]
+		memoMessage.Bookmarked = bookmarks[memo.ID]
 
 		memoMessages = append(memoMessages, memoMessage)
 	}
@@ -325,6 +360,11 @@ func (s *APIService) GetMemo(ctx context.Context, request *apipb.GetMemoRequest)
 		}
 		return nil, errors.Wrap(err, "failed to convert memo")
 	}
+	bookmarks, err := s.memoBookmarks(ctx, []int32{memo.ID})
+	if err != nil {
+		return nil, err
+	}
+	memoMessage.Bookmarked = bookmarks[memo.ID]
 	return memoMessage, nil
 }
 
@@ -355,6 +395,26 @@ func (s *APIService) UpdateMemo(ctx context.Context, request *apipb.UpdateMemoRe
 	}
 	if user == nil {
 		return nil, status.Errorf(codes.Unauthenticated, "user not authenticated")
+	}
+	for _, path := range request.UpdateMask.Paths {
+		if path != "bookmarked" {
+			continue
+		}
+		// A reader may change only their own bookmark. Never run content updates,
+		// notifications, or webhooks for this private action.
+		if len(request.UpdateMask.Paths) != 1 {
+			return nil, status.Errorf(codes.InvalidArgument, "bookmarked must be updated alone")
+		}
+		if err := s.checkMemoReadAccess(ctx, memo); err != nil {
+			return nil, err
+		}
+		if err := s.throttleAndCharge(ratelimit.ScopeWriteUser, userKey(user.ID), 1); err != nil {
+			return nil, err
+		}
+		if err := s.Store.SetMemoBookmark(ctx, user.ID, memo.ID, request.Memo.Bookmarked); err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to update bookmark")
+		}
+		return s.GetMemo(ctx, &apipb.GetMemoRequest{Name: request.Memo.Name})
 	}
 	if !access.CanManageMemo(user, memo) {
 		return nil, status.Errorf(codes.PermissionDenied, "permission denied")
@@ -529,6 +589,14 @@ func (s *APIService) UpdateMemo(ctx context.Context, request *apipb.UpdateMemoRe
 	}
 	s.dispatchMemoUpdatedSideEffects(ctx, memoMessage)
 
+	bookmarks, err := s.memoBookmarks(ctx, []int32{memo.ID})
+	if err != nil {
+		return nil, err
+	}
+	if bookmarks[memo.ID] {
+		memoMessage = proto.CloneOf(memoMessage)
+		memoMessage.Bookmarked = true
+	}
 	return memoMessage, nil
 }
 

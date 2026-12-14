@@ -132,6 +132,7 @@ export interface MemoSaveOperations {
    * uploaded first, so it can be saved with the server unreachable.
    */
   canQueueMemo?: () => boolean;
+  uploadBeforeQueue?: boolean;
   /** Whether this memo is itself still waiting in the outbox, so an edit rewrites it there. */
   isQueuedMemo?: (name: string) => boolean;
   /** Edits a memo that waits in the outbox, with any new files it gains. Nothing is sent. */
@@ -167,7 +168,8 @@ export const memoService = {
     // saved memo, and a draft that replaces a saved drawing, still need the server now.
     const editsQueued = Boolean(options.memoName && operations.updateQueuedMemo && operations.isQueuedMemo?.(options.memoName));
     const queues = (editsQueued || !options.memoName) && replacements.length === 0 && (operations.canQueueMemo?.() ?? false);
-    const queuedFiles: QueuedFile[] = queues
+    const queueBytes = queues && !operations.uploadBeforeQueue;
+    const queuedFiles: QueuedFile[] = queueBytes
       ? await Promise.all(
           additions.map(async (file) => {
             // An image the text already refers to keeps the ID it was given there.
@@ -176,7 +178,7 @@ export const memoService = {
           }),
         )
       : [];
-    const newAttachments = queues ? queuedFiles.map(attachmentOf) : await uploadService.uploadFiles(additions, options.onFileUploaded);
+    const newAttachments = queueBytes ? queuedFiles.map(attachmentOf) : await uploadService.uploadFiles(additions, options.onFileUploaded);
     // New files take the places the draft gave them among the saved ones.
     const uploadedByPreviewUrl = new Map(additions.map((file, index) => [file.previewUrl, newAttachments[index]]));
     let allAttachments = orderAttachments(

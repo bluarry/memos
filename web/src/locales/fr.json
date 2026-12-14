@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "J’aime",
+    "unlike": "Je n’aime plus",
+    "save": "Enregistrer",
+    "remove": "Retirer des favoris",
+    "bookmarks": "Mes favoris",
+    "empty": "Aucune note dans vos favoris"
+  },
+  "fnos": {
+    "mine": "Mes albums",
+    "shared": "Partagés avec moi",
+    "preview": "Aperçu uniquement",
+    "waiting": "Enregistré, en attente d’indexation",
+    "indexed": "Indexé",
+    "confirmed": "Ajouté à l’album",
+    "unknown": "Enregistré, état inconnu",
+    "unavailable": "Source indisponible ou accès refusé",
+    "directories": "Dossiers autorisés",
+    "pair": "Code de jumelage de la passerelle fnOS",
+    "upload": "Envoyer vers fnOS"
+  },
   "about": {
     "documents": "Documents",
     "github-repository": "Dépôt GitHub",

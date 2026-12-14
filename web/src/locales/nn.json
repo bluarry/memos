@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Likar",
+    "unlike": "Fjern likarklikk",
+    "save": "Lagre",
+    "remove": "Fjern frå lagra",
+    "bookmarks": "Lagra",
+    "empty": "Ingen lagra notat enno"
+  },
+  "fnos": {
+    "mine": "Mine album",
+    "shared": "Delt med meg",
+    "preview": "Berre førehandsvising",
+    "waiting": "Lagra, ventar på indeksering",
+    "indexed": "Indeksert",
+    "confirmed": "Lagt til i album",
+    "unknown": "Lagra, ukjend status",
+    "unavailable": "Kjelda er utilgjengeleg eller tilgang nekta",
+    "directories": "Godkjende mapper",
+    "pair": "Paringskode frå fnOS-gatewayen",
+    "upload": "Last opp til fnOS"
+  },
   "about": {
     "api-docs": "API-dokumentasjon",
     "api-docs-note": "Referanse for REST og gRPC",

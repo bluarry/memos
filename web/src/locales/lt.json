@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Patinka",
+    "unlike": "Nebepatinka",
+    "save": "Išsaugoti",
+    "remove": "Pašalinti iš išsaugotų",
+    "bookmarks": "Išsaugota",
+    "empty": "Dar nėra išsaugotų užrašų"
+  },
+  "fnos": {
+    "mine": "Mano albumai",
+    "shared": "Bendrinama su manimi",
+    "preview": "Tik peržiūra",
+    "waiting": "Įrašyta, laukiama indeksavimo",
+    "indexed": "Indeksuota",
+    "confirmed": "Įtraukta į albumą",
+    "unknown": "Įrašyta, būsena nežinoma",
+    "unavailable": "Šaltinis nepasiekiamas arba prieiga uždrausta",
+    "directories": "Leidžiami aplankai",
+    "pair": "fnOS šliuzo susiejimo kodas",
+    "upload": "Įkelti į fnOS"
+  },
   "about": {
     "documents": "Dokumentai",
     "github-repository": "GitHub atpirkimas",

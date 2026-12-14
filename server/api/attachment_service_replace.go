@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"sync"
 
 	"google.golang.org/grpc/codes"
@@ -138,11 +137,11 @@ func (s *APIService) finishAttachmentReplace(ctx context.Context, upload *attach
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get storage setting: %v", err)
 	}
-	file, err := os.Open(upload.path)
+	file, closeFile, err := attachmentSourceForUpload(upload)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to open upload file: %v", err)
 	}
-	defer file.Close()
+	defer closeFile()
 	metadata := proto.CloneOf(upload.state.metadata)
 	metadata.Content = make([]byte, min(upload.totalSize, 512))
 	if _, err := io.ReadFull(file, metadata.Content); err != nil {

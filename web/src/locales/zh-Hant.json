@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "讚",
+    "unlike": "收回讚",
+    "save": "收藏",
+    "remove": "取消收藏",
+    "bookmarks": "我的收藏",
+    "empty": "尚無收藏。點選動態下方的「收藏」，就能在這裡找到它。"
+  },
+  "fnos": {
+    "mine": "我的相簿",
+    "shared": "與我共用",
+    "preview": "僅縮圖",
+    "waiting": "已儲存，等待收錄或加入相簿",
+    "indexed": "已收錄",
+    "confirmed": "已加入相簿",
+    "unknown": "已儲存，狀態待確認",
+    "unavailable": "來源無法使用或沒有存取權限",
+    "directories": "飛牛已授權的資料夾",
+    "pair": "飛牛檔案與相片閘道中的配對碼",
+    "upload": "上傳到飛牛"
+  },
   "about": {
     "api-docs": "API 文件",
     "api-docs-note": "REST 與 gRPC 參考",

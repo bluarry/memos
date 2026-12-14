@@ -1,4 +1,25 @@
 {
+  "feed": {
+    "like": "Beğen",
+    "unlike": "Beğeniyi kaldır",
+    "save": "Kaydet",
+    "remove": "Kaydedilenlerden kaldır",
+    "bookmarks": "Kaydedilenler",
+    "empty": "Henüz kaydedilmiş not yok"
+  },
+  "fnos": {
+    "mine": "Albümlerim",
+    "shared": "Benimle paylaşılanlar",
+    "preview": "Yalnızca önizleme",
+    "waiting": "Kaydedildi, dizin bekleniyor",
+    "indexed": "Dizine eklendi",
+    "confirmed": "Albüme eklendi",
+    "unknown": "Kaydedildi, durum bilinmiyor",
+    "unavailable": "Kaynak kullanılamıyor veya erişim reddedildi",
+    "directories": "İzin verilen klasörler",
+    "pair": "fnOS ağ geçidi eşleştirme kodu",
+    "upload": "fnOS'a yükle"
+  },
   "map": {
     "selection": "Seçili notlar",
     "loaded": "{{count}} yüklendi",
