@@ -169,6 +169,11 @@ CREATE TABLE `memo_embedding` (
 CREATE TABLE memo_bookmark (
   user_id INTEGER NOT NULL,
   memo_id INTEGER NOT NULL,
+  memo_uid VARCHAR(256),
+  saved_content MEDIUMTEXT,
+  saved_creator VARCHAR(256),
+  saved_created_ts BIGINT,
+  saved_metadata TEXT,
   PRIMARY KEY (user_id, memo_id),
   INDEX idx_memo_bookmark_memo_id (memo_id)
 );

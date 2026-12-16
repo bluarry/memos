@@ -108,14 +108,15 @@ type Relation struct {
 
 // Attachment is one entry of a memo record's attachments list.
 type Attachment struct {
-	UID          string `json:"uid"`
-	Filename     string `json:"filename"`
-	Type         string `json:"type"`
-	Size         int64  `json:"size"`
-	SHA256       string `json:"sha256,omitempty"`
-	Path         string `json:"path,omitempty"`
-	ExternalLink string `json:"externalLink,omitempty"`
-	CreateTime   string `json:"createTime"`
+	UID               string `json:"uid"`
+	Filename          string `json:"filename"`
+	Type              string `json:"type"`
+	Size              int64  `json:"size"`
+	SHA256            string `json:"sha256,omitempty"`
+	Path              string `json:"path,omitempty"`
+	ExternalLink      string `json:"externalLink,omitempty"`
+	UnavailableReason string `json:"unavailableReason,omitempty"`
+	CreateTime        string `json:"createTime"`
 	// MediaMetadata is the public API MediaMetadata message in its proto3
 	// JSON mapping. It is carried verbatim so this package needs no proto
 	// dependency.

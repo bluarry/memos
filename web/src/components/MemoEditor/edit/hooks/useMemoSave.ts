@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useNewMemo } from "@/contexts/NewMemoContext";
 import { attachmentKeys } from "@/hooks/useAttachmentQueries";
+import { isRememberedFnOSGateway } from "@/hooks/useFnOSPhotos";
 import { memoDetailQueryOptions, useCreateMemo, useUpdateMemo } from "@/hooks/useMemoQueries";
 import { userKeys, userUsageQueryOptions } from "@/hooks/useUserQueries";
 import { describeQuota, handleError } from "@/lib/error";
@@ -120,7 +121,8 @@ export function useMemoSave({
       updateMemo: (update, updateMask) => updateMemo({ update, updateMask }),
       createMemo: (memo, parent, files) => createMemo({ memo, parent, files }),
       canQueueMemo,
-      uploadBeforeQueue: queryClient.getQueryData(["fnos", user, "available"]) === "gateway",
+      uploadBeforeQueue:
+        queryClient.getQueryData(["fnos", user, "available"]) === "gateway" || isRememberedFnOSGateway(user),
       isQueuedMemo: (name) => Boolean(getPendingMemo(name)),
       updateQueuedMemo: async (update, updateMask, files) => {
         const memo = update.name ? await updateQueuedMemo(extractMemoIdFromName(update.name), update, updateMask, files) : undefined;

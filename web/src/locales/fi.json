@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Tallennettu versio",
+    "latest-version": "Uusin versio",
     "like": "Tykkää",
     "unlike": "Poista tykkäys",
     "save": "Tallenna",

@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Spremljena verzija",
+    "latest-version": "Najnovija verzija",
     "like": "Sviđa mi se",
     "unlike": "Ukloni sviđanje",
     "save": "Spremi",

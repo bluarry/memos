@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Išsaugota versija",
+    "latest-version": "Naujausia versija",
     "like": "Patinka",
     "unlike": "Nebepatinka",
     "save": "Išsaugoti",

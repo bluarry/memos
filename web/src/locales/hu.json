@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Mentett verzió",
+    "latest-version": "Legfrissebb verzió",
     "like": "Tetszik",
     "unlike": "Tetszés visszavonása",
     "save": "Mentés",

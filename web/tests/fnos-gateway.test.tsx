@@ -120,3 +120,35 @@ test("uses existing gateway attachments in selection order without re-uploading 
     vi.unstubAllGlobals();
   }
 });
+
+test("shows unavailable fallback when a directory preview fails", async () => {
+  request.mockImplementation(async (path: string) => {
+    const url = new URL(path, "https://memos.example/");
+    switch (url.pathname) {
+      case "/capabilities":
+        return Response.json({ bound: true, writable: true });
+      case "/directories":
+        return Response.json([{ ref: "folder", name: "Broken" }]);
+      case "/photos":
+        return Response.json({ items: [{ ref: "x", name: "broken.png" }], next: 0 });
+      case "/preview":
+        return new Response("", { status: 404 });
+      default:
+        throw new Error("unexpected operation");
+    }
+  });
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FnOSGatewayDialog onAdd={vi.fn()} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  try {
+    fireEvent.click(await screen.findByText("Broken"));
+    expect(await screen.findByText("broken.png")).toBeTruthy();
+    expect(await screen.findByText("fnos.unavailable")).toBeTruthy();
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});

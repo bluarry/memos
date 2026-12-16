@@ -26,6 +26,27 @@ export async function fnosFetch(path: string, init?: RequestInit) {
 interface FnOSConfiguration {
   url: string;
   source?: "photos" | "gateway";
+  mode?: "http" | "https";
+}
+
+const gatewayStorageKey = (user: string) => `fnos:gateway:${user}`;
+
+export function isRememberedFnOSGateway(user?: string): boolean {
+  if (!user) return false;
+  try {
+    return localStorage.getItem(gatewayStorageKey(user)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberFnOSGateway(user: string, active: boolean) {
+  try {
+    if (active) localStorage.setItem(gatewayStorageKey(user), "1");
+    else localStorage.removeItem(gatewayStorageKey(user));
+  } catch {
+    /* Storage can be disabled. */
+  }
 }
 
 export function useFnOSConfiguration() {
@@ -74,8 +95,12 @@ export function useFnOSAvailable() {
       queryFn: async ({ signal }) => {
         const response = await fnosFetch("status", { signal });
         if (response.status === 429 || response.status >= 500) throw new Error("Unable to check fnOS availability");
-        if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/json")) return false;
+        if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/json")) {
+          if (user?.name) rememberFnOSGateway(user.name, false);
+          return false;
+        }
         const source: unknown = await response.json();
+        if (user?.name) rememberFnOSGateway(user.name, source === "gateway");
         return source === "gateway" || source === "photos" || source === "photos-upload" ? source : source === true;
       },
     }).data ?? false

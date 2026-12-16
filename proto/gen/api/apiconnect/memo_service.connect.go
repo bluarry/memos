@@ -36,6 +36,12 @@ const (
 const (
 	// MemoServiceListMemosProcedure is the fully-qualified name of the MemoService's ListMemos RPC.
 	MemoServiceListMemosProcedure = "/memos.api.MemoService/ListMemos"
+	// MemoServiceListMemoBookmarkSnapshotsProcedure is the fully-qualified name of the MemoService's
+	// ListMemoBookmarkSnapshots RPC.
+	MemoServiceListMemoBookmarkSnapshotsProcedure = "/memos.api.MemoService/ListMemoBookmarkSnapshots"
+	// MemoServiceDeleteMemoBookmarkSnapshotProcedure is the fully-qualified name of the MemoService's
+	// DeleteMemoBookmarkSnapshot RPC.
+	MemoServiceDeleteMemoBookmarkSnapshotProcedure = "/memos.api.MemoService/DeleteMemoBookmarkSnapshot"
 	// MemoServiceGetMemoProcedure is the fully-qualified name of the MemoService's GetMemo RPC.
 	MemoServiceGetMemoProcedure = "/memos.api.MemoService/GetMemo"
 	// MemoServiceCreateMemoProcedure is the fully-qualified name of the MemoService's CreateMemo RPC.
@@ -94,6 +100,10 @@ type MemoServiceClient interface {
 	// to top-level memos with the filter `parent == null`. Anonymous callers can
 	// list only when the instance allows public access.
 	ListMemos(context.Context, *connect.Request[api.ListMemosRequest]) (*connect.Response[api.ListMemosResponse], error)
+	// Lists the current user's private copies saved at bookmark time.
+	ListMemoBookmarkSnapshots(context.Context, *connect.Request[api.ListMemoBookmarkSnapshotsRequest]) (*connect.Response[api.ListMemoBookmarkSnapshotsResponse], error)
+	// Removes the current user's saved copy, even if the original was deleted.
+	DeleteMemoBookmarkSnapshot(context.Context, *connect.Request[api.DeleteMemoBookmarkSnapshotRequest]) (*connect.Response[emptypb.Empty], error)
 	// GetMemo gets a memo. Requires read access to the memo.
 	GetMemo(context.Context, *connect.Request[api.GetMemoRequest]) (*connect.Response[api.Memo], error)
 	// CreateMemo creates a memo owned by the authenticated user. The request body
@@ -102,7 +112,7 @@ type MemoServiceClient interface {
 	// the caller and not archived. Requires authentication.
 	CreateMemo(context.Context, *connect.Request[api.CreateMemoRequest]) (*connect.Response[api.Memo], error)
 	// UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-	// creator or an instance administrator.
+	// creator or an instance administrator, except for a reader's private bookmark.
 	UpdateMemo(context.Context, *connect.Request[api.UpdateMemoRequest]) (*connect.Response[api.Memo], error)
 	// DeleteMemo deletes the named memo and its comment subtree, including nested
 	// replies and their owned resources. It removes incident relations for all
@@ -171,6 +181,18 @@ func NewMemoServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MemoServiceListMemosProcedure,
 			connect.WithSchema(memoServiceMethods.ByName("ListMemos")),
+			connect.WithClientOptions(opts...),
+		),
+		listMemoBookmarkSnapshots: connect.NewClient[api.ListMemoBookmarkSnapshotsRequest, api.ListMemoBookmarkSnapshotsResponse](
+			httpClient,
+			baseURL+MemoServiceListMemoBookmarkSnapshotsProcedure,
+			connect.WithSchema(memoServiceMethods.ByName("ListMemoBookmarkSnapshots")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMemoBookmarkSnapshot: connect.NewClient[api.DeleteMemoBookmarkSnapshotRequest, emptypb.Empty](
+			httpClient,
+			baseURL+MemoServiceDeleteMemoBookmarkSnapshotProcedure,
+			connect.WithSchema(memoServiceMethods.ByName("DeleteMemoBookmarkSnapshot")),
 			connect.WithClientOptions(opts...),
 		),
 		getMemo: connect.NewClient[api.GetMemoRequest, api.Memo](
@@ -286,30 +308,42 @@ func NewMemoServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // memoServiceClient implements MemoServiceClient.
 type memoServiceClient struct {
-	listMemos            *connect.Client[api.ListMemosRequest, api.ListMemosResponse]
-	getMemo              *connect.Client[api.GetMemoRequest, api.Memo]
-	createMemo           *connect.Client[api.CreateMemoRequest, api.Memo]
-	updateMemo           *connect.Client[api.UpdateMemoRequest, api.Memo]
-	deleteMemo           *connect.Client[api.DeleteMemoRequest, emptypb.Empty]
-	semanticSearchMemos  *connect.Client[api.SemanticSearchMemosRequest, api.SemanticSearchMemosResponse]
-	listMemoAttachments  *connect.Client[api.ListMemoAttachmentsRequest, api.ListMemoAttachmentsResponse]
-	setMemoAttachments   *connect.Client[api.SetMemoAttachmentsRequest, emptypb.Empty]
-	listMemoRelations    *connect.Client[api.ListMemoRelationsRequest, api.ListMemoRelationsResponse]
-	setMemoRelations     *connect.Client[api.SetMemoRelationsRequest, emptypb.Empty]
-	listMemoReactions    *connect.Client[api.ListMemoReactionsRequest, api.ListMemoReactionsResponse]
-	deleteMemoReaction   *connect.Client[api.DeleteMemoReactionRequest, emptypb.Empty]
-	upsertMemoReaction   *connect.Client[api.UpsertMemoReactionRequest, api.Reaction]
-	listMemoShares       *connect.Client[api.ListMemoSharesRequest, api.ListMemoSharesResponse]
-	createMemoShare      *connect.Client[api.CreateMemoShareRequest, api.MemoShare]
-	deleteMemoShare      *connect.Client[api.DeleteMemoShareRequest, emptypb.Empty]
-	getSharedMemo        *connect.Client[api.GetSharedMemoRequest, api.Memo]
-	getLinkMetadata      *connect.Client[api.GetLinkMetadataRequest, api.LinkMetadata]
-	batchGetLinkMetadata *connect.Client[api.BatchGetLinkMetadataRequest, api.BatchGetLinkMetadataResponse]
+	listMemos                  *connect.Client[api.ListMemosRequest, api.ListMemosResponse]
+	listMemoBookmarkSnapshots  *connect.Client[api.ListMemoBookmarkSnapshotsRequest, api.ListMemoBookmarkSnapshotsResponse]
+	deleteMemoBookmarkSnapshot *connect.Client[api.DeleteMemoBookmarkSnapshotRequest, emptypb.Empty]
+	getMemo                    *connect.Client[api.GetMemoRequest, api.Memo]
+	createMemo                 *connect.Client[api.CreateMemoRequest, api.Memo]
+	updateMemo                 *connect.Client[api.UpdateMemoRequest, api.Memo]
+	deleteMemo                 *connect.Client[api.DeleteMemoRequest, emptypb.Empty]
+	semanticSearchMemos        *connect.Client[api.SemanticSearchMemosRequest, api.SemanticSearchMemosResponse]
+	listMemoAttachments        *connect.Client[api.ListMemoAttachmentsRequest, api.ListMemoAttachmentsResponse]
+	setMemoAttachments         *connect.Client[api.SetMemoAttachmentsRequest, emptypb.Empty]
+	listMemoRelations          *connect.Client[api.ListMemoRelationsRequest, api.ListMemoRelationsResponse]
+	setMemoRelations           *connect.Client[api.SetMemoRelationsRequest, emptypb.Empty]
+	listMemoReactions          *connect.Client[api.ListMemoReactionsRequest, api.ListMemoReactionsResponse]
+	deleteMemoReaction         *connect.Client[api.DeleteMemoReactionRequest, emptypb.Empty]
+	upsertMemoReaction         *connect.Client[api.UpsertMemoReactionRequest, api.Reaction]
+	listMemoShares             *connect.Client[api.ListMemoSharesRequest, api.ListMemoSharesResponse]
+	createMemoShare            *connect.Client[api.CreateMemoShareRequest, api.MemoShare]
+	deleteMemoShare            *connect.Client[api.DeleteMemoShareRequest, emptypb.Empty]
+	getSharedMemo              *connect.Client[api.GetSharedMemoRequest, api.Memo]
+	getLinkMetadata            *connect.Client[api.GetLinkMetadataRequest, api.LinkMetadata]
+	batchGetLinkMetadata       *connect.Client[api.BatchGetLinkMetadataRequest, api.BatchGetLinkMetadataResponse]
 }
 
 // ListMemos calls memos.api.MemoService.ListMemos.
 func (c *memoServiceClient) ListMemos(ctx context.Context, req *connect.Request[api.ListMemosRequest]) (*connect.Response[api.ListMemosResponse], error) {
 	return c.listMemos.CallUnary(ctx, req)
+}
+
+// ListMemoBookmarkSnapshots calls memos.api.MemoService.ListMemoBookmarkSnapshots.
+func (c *memoServiceClient) ListMemoBookmarkSnapshots(ctx context.Context, req *connect.Request[api.ListMemoBookmarkSnapshotsRequest]) (*connect.Response[api.ListMemoBookmarkSnapshotsResponse], error) {
+	return c.listMemoBookmarkSnapshots.CallUnary(ctx, req)
+}
+
+// DeleteMemoBookmarkSnapshot calls memos.api.MemoService.DeleteMemoBookmarkSnapshot.
+func (c *memoServiceClient) DeleteMemoBookmarkSnapshot(ctx context.Context, req *connect.Request[api.DeleteMemoBookmarkSnapshotRequest]) (*connect.Response[emptypb.Empty], error) {
+	return c.deleteMemoBookmarkSnapshot.CallUnary(ctx, req)
 }
 
 // GetMemo calls memos.api.MemoService.GetMemo.
@@ -408,6 +442,10 @@ type MemoServiceHandler interface {
 	// to top-level memos with the filter `parent == null`. Anonymous callers can
 	// list only when the instance allows public access.
 	ListMemos(context.Context, *connect.Request[api.ListMemosRequest]) (*connect.Response[api.ListMemosResponse], error)
+	// Lists the current user's private copies saved at bookmark time.
+	ListMemoBookmarkSnapshots(context.Context, *connect.Request[api.ListMemoBookmarkSnapshotsRequest]) (*connect.Response[api.ListMemoBookmarkSnapshotsResponse], error)
+	// Removes the current user's saved copy, even if the original was deleted.
+	DeleteMemoBookmarkSnapshot(context.Context, *connect.Request[api.DeleteMemoBookmarkSnapshotRequest]) (*connect.Response[emptypb.Empty], error)
 	// GetMemo gets a memo. Requires read access to the memo.
 	GetMemo(context.Context, *connect.Request[api.GetMemoRequest]) (*connect.Response[api.Memo], error)
 	// CreateMemo creates a memo owned by the authenticated user. The request body
@@ -416,7 +454,7 @@ type MemoServiceHandler interface {
 	// the caller and not archived. Requires authentication.
 	CreateMemo(context.Context, *connect.Request[api.CreateMemoRequest]) (*connect.Response[api.Memo], error)
 	// UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-	// creator or an instance administrator.
+	// creator or an instance administrator, except for a reader's private bookmark.
 	UpdateMemo(context.Context, *connect.Request[api.UpdateMemoRequest]) (*connect.Response[api.Memo], error)
 	// DeleteMemo deletes the named memo and its comment subtree, including nested
 	// replies and their owned resources. It removes incident relations for all
@@ -481,6 +519,18 @@ func NewMemoServiceHandler(svc MemoServiceHandler, opts ...connect.HandlerOption
 		MemoServiceListMemosProcedure,
 		svc.ListMemos,
 		connect.WithSchema(memoServiceMethods.ByName("ListMemos")),
+		connect.WithHandlerOptions(opts...),
+	)
+	memoServiceListMemoBookmarkSnapshotsHandler := connect.NewUnaryHandler(
+		MemoServiceListMemoBookmarkSnapshotsProcedure,
+		svc.ListMemoBookmarkSnapshots,
+		connect.WithSchema(memoServiceMethods.ByName("ListMemoBookmarkSnapshots")),
+		connect.WithHandlerOptions(opts...),
+	)
+	memoServiceDeleteMemoBookmarkSnapshotHandler := connect.NewUnaryHandler(
+		MemoServiceDeleteMemoBookmarkSnapshotProcedure,
+		svc.DeleteMemoBookmarkSnapshot,
+		connect.WithSchema(memoServiceMethods.ByName("DeleteMemoBookmarkSnapshot")),
 		connect.WithHandlerOptions(opts...),
 	)
 	memoServiceGetMemoHandler := connect.NewUnaryHandler(
@@ -595,6 +645,10 @@ func NewMemoServiceHandler(svc MemoServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case MemoServiceListMemosProcedure:
 			memoServiceListMemosHandler.ServeHTTP(w, r)
+		case MemoServiceListMemoBookmarkSnapshotsProcedure:
+			memoServiceListMemoBookmarkSnapshotsHandler.ServeHTTP(w, r)
+		case MemoServiceDeleteMemoBookmarkSnapshotProcedure:
+			memoServiceDeleteMemoBookmarkSnapshotHandler.ServeHTTP(w, r)
 		case MemoServiceGetMemoProcedure:
 			memoServiceGetMemoHandler.ServeHTTP(w, r)
 		case MemoServiceCreateMemoProcedure:
@@ -642,6 +696,14 @@ type UnimplementedMemoServiceHandler struct{}
 
 func (UnimplementedMemoServiceHandler) ListMemos(context.Context, *connect.Request[api.ListMemosRequest]) (*connect.Response[api.ListMemosResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.MemoService.ListMemos is not implemented"))
+}
+
+func (UnimplementedMemoServiceHandler) ListMemoBookmarkSnapshots(context.Context, *connect.Request[api.ListMemoBookmarkSnapshotsRequest]) (*connect.Response[api.ListMemoBookmarkSnapshotsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.MemoService.ListMemoBookmarkSnapshots is not implemented"))
+}
+
+func (UnimplementedMemoServiceHandler) DeleteMemoBookmarkSnapshot(context.Context, *connect.Request[api.DeleteMemoBookmarkSnapshotRequest]) (*connect.Response[emptypb.Empty], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.MemoService.DeleteMemoBookmarkSnapshot is not implemented"))
 }
 
 func (UnimplementedMemoServiceHandler) GetMemo(context.Context, *connect.Request[api.GetMemoRequest]) (*connect.Response[api.Memo], error) {

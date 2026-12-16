@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Opgeslagen versie",
+    "latest-version": "Nieuwste versie",
     "like": "Vind ik leuk",
     "unlike": "Niet meer leuk",
     "save": "Bewaren",

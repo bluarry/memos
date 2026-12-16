@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Gemt version",
+    "latest-version": "Nyeste version",
     "like": "Synes godt om",
     "unlike": "Fjern synes godt om",
     "save": "Gem",

@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "저장된 버전",
+    "latest-version": "최신 버전",
     "like": "좋아요",
     "unlike": "좋아요 취소",
     "save": "저장",

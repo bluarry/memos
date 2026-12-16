@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Versió desada",
+    "latest-version": "Versió més recent",
     "like": "M’agrada",
     "unlike": "Ja no m’agrada",
     "save": "Desa",

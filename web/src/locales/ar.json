@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "النسخة المحفوظة",
+    "latest-version": "أحدث نسخة",
     "like": "إعجاب",
     "unlike": "إلغاء الإعجاب",
     "save": "حفظ",

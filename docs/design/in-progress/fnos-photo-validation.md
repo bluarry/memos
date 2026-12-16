@@ -1,8 +1,8 @@
 # 飞牛相册网关与 Memos 调试及验证方案
 
-**2026-12-13 · 本地网关定向验证通过，真实相册授权阻塞，尚未交测。** 需要在隔离机上证明普通用户授权网关后能读取自己的真实相册，撤权后立即失去访问能力。目录选图和模拟相册测试无法证明这一点。
+**2026-12-16 · FnosPhotoGateway 0.2.1（含 HTTP 模式与并发/路径修复），待隔离机实机验收；真实相册授权仍阻塞。** 需要在隔离机上证明普通用户授权网关后能读取自己的真实相册，撤权后立即失去访问能力。目录选图和模拟相册测试无法证明这一点。
 
-本轮使用 FnosPhotoGateway 0.2.0 和带 `FNOS` 存储支持的 Memos。先核对[接入步骤](./fnos-photo-picker.md#21-隔离环境接入顺序)和[网关模式](../../server/fileserver/README.md#fnos-photos)。下列联调包和 L2 快照保留为 12 月 12 日的历史基线。[发现页与飞牛附件联合验收](./explore-feed.md#联合验收清单)须使用同时包含网关接入和收藏迁移的 Memos 构建。
+本轮使用 FnosPhotoGateway 0.2.1 和带 `FNOS` 存储支持的 Memos。先核对[联调结果与后续改造计划](./fnos-validation-followup.md)、[联合验证手册](./acceptance-explore-fnos.md)、[接入步骤](./fnos-photo-picker.md#21-隔离环境接入顺序)和[网关模式](../../../server/fileserver/README.md#fnos-photos)。下列 12 月 12 日联调包和 L2 快照保留为 0.2.0 历史基线，当前 0.2.1 以两个仓库当前源码及新包为准。[发现页与飞牛附件联合验收](./explore-feed.md#联合验收清单)须使用同时包含网关接入和收藏迁移的 Memos 构建。
 
 ## 1. 执行顺序和停止条件
 
@@ -27,8 +27,8 @@
 
 | 项目 | 本次基线 |
 | --- | --- |
-| Memos | Git 基线 `45aae9f80` 加当前未提交的接入改动。仅检出该提交或使用官方旧镜像无法复现 |
-| 独立网关 | 同级仓库 `fnos-photo-gateway`，提交 `25f327e`，未签名调试 FPK。清单声明最低 fnOS `1.2.0401`，尚未实机验证 |
+| Memos | Git 基线 `c7582ba6d` 加当前未提交的接入及修复改动。仅检出旧提交或使用官方旧镜像无法复现 |
+| 独立网关 | 同级仓库 `fnos-photo-gateway`，基线 `25f327e` 加当前 0.2.1 HTTP 模式与修复改动，未签名调试 FPK。清单声明最低 fnOS `1.2.0401`，尚未实机验证 |
 | 相册 | 适配假设来自 trim.photos 0.9.18 客户端样本。记录实际 fnOS 与相册版本，升级后重跑 P、W |
 | 本地目录 | 从 Memos 根目录执行，测试临时文件放在 `tmp/memos-fnos/verify-<时间>`。使用新终端，避免继承生产数据库、证书和存储配置 |
 | 隔离环境 | 新建 Memos 测试实例，仅 SQLite，独立空数据目录。网关在 fnOS 原生运行。联调包中的 Memos 是 Linux amd64 可执行文件，包内没有 Docker 镜像、证书或正式数据 |
@@ -37,8 +37,9 @@
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `../fnos-photo-gateway/dist/FnosPhotoGateway.fpk` | `4792F866EA2CD98AC405D3BC1DC54D9AC3BC74E0353F39B0AE6C8627771C09FF` |
-| `tmp/memos-fnos/memos-fnos-0.2.0-linux-amd64.tar.gz` | `A9C394D8E22D096B6C8F165B47B2DD1909F17802152B4A6CCB5A406603810CC2` |
+| `../fnos-photo-gateway/dist/FnosPhotoGateway.fpk`（0.2.1 当前构建） | `45D9E77BCE27B00F1B3EAD4F27CD4B213CBA44756A30EE8B1AD0E157DE41A050` |
+| `../fnos-photo-gateway/dist/FnosPhotoGateway.fpk`（0.2.0 历史归档） | `4792F866EA2CD98AC405D3BC1DC54D9AC3BC74E0353F39B0AE6C8627771C09FF` |
+| `tmp/memos-fnos/memos-fnos-0.2.0-linux-amd64.tar.gz`（0.2.0 历史归档） | `A9C394D8E22D096B6C8F165B47B2DD1909F17802152B4A6CCB5A406603810CC2` |
 
 隔离机样本均为合成数据，按本轮编号命名。测试前记录文件数、大小、散列、相册成员数和预期权限。
 
@@ -49,7 +50,7 @@
 
 ## 3. L · 本地可复现检查
 
-使用 PowerShell 7、Go 1.27.4、支持 Go 竞态检测的 C 编译器和已按仓库要求安装依赖的 web 目录。下列命令不会启动常驻服务。建议在专用终端执行，关闭终端后环境变量恢复。
+使用 PowerShell 7、Go 1.27.4、支持 Go 竞态检测的 C 编译器和已按仓库要求安装依赖的 web 目录。注意：`$lab` 必须是已展开的普通目录（不能含 Windows `8.3` 短路径如 `ADMINI~1`），且 `TestLifecycle`、`TestPhotosAndCatalog` 与 `TestFnOSNativePhotos` 依赖同目录硬链接权限（若在受限沙箱运行会因 `CreateHardLinkW` 拒绝而失败）。下列命令不会启动常驻服务。建议在专用终端执行，关闭终端后环境变量恢复。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -69,13 +70,13 @@ try {
   go test -race -count=1 -v ./...
   if ($LASTEXITCODE) { throw 'gateway test' }
 } finally { Pop-Location }
-go test -race -count=1 ./server/api ./server/fileserver ./provider/fnos
+go test -race -count=1 ./provider/fnos ./core/memoexport ./server/api ./server/fileserver
 if ($LASTEXITCODE) { throw 'Memos Go' }
 Push-Location .\web
 try {
   pnpm exec tsc --noEmit --skipLibCheck
   if ($LASTEXITCODE) { throw 'TypeScript' }
-  pnpm test tests/fnos-gateway.test.tsx tests/attachment-replace.test.ts tests/locale-resources.test.ts
+  pnpm test tests/fnos-gateway.test.tsx tests/attachment-replace.test.ts tests/locale-resources.test.ts tests/upload-service.test.ts
   if ($LASTEXITCODE) { throw 'Vitest' }
 } finally { Pop-Location }
 ```
@@ -89,22 +90,11 @@ try {
 | Memos `server/fileserver` 的 `TestFnOSGatewayAttachmentLifecycle` | Memos 与模拟网关之间的调用、附件记录及访问 |
 | `web/tests/fnos-gateway.test.tsx` | 个人列表拒绝后切换共享列表、仅缩略图、按选择顺序引用且无二次上传 |
 
-### L2 · 复核本机保留的跨仓库快照
+### L2 · 复核本机联调覆盖说明
 
-在上一段命令的同一终端运行。此项依赖本机临时快照，干净检出没有该目录。它固定了当时的两端代码，不能证明后续工作区改动通过。在新版本交测前需重新生成并核对快照，或用等价的当前源码联调替代。
-
-```powershell
-$snapshot = Join-Path $repo 'tmp\memos-fnos\linux-build'
-if (Test-Path "$snapshot\interop\interop_test.go") {
-  Push-Location $snapshot
-  try {
-    go test -race -count=1 -v ./interop -run '^TestFnOSGatewayAttachmentLifecycle$'
-    if ($LASTEXITCODE) { throw 'interop' }
-  } finally { Pop-Location }
-} else { Write-Warning '本机未保留联调快照，记录为未执行' }
-```
-
-验收断言为真实双向 TLS、模拟飞牛用户与目录权限、真实 SQLite。上传 6 字节样本，提交 3 字节后重建 Memos API 实例，以相同附件 ID 恢复到偏移 3。重复完成只产生一份文件。请求第 2 至第 4 字节得到 HTTP 206 和 `bcd`。删除附件记录后源文件仍为 `abcdef`。此处没有重启操作系统，也没有调用真实飞牛相册。
+原 0.2.0 临时目录 `tmp\memos-fnos\linux-build` 仅作历史记录，干净检出不包含该目录，也不反映 0.2.1 HTTP 模式和最新修复。当前 0.2.1 联调改由以下两层替代：
+- 本地源码：`TestFnOSGatewayAttachmentLifecycle`（mTLS）、`TestFnOSGatewayHTTPModeLifecycle`（HTTP 密钥模式）、`TestServeMemoExport_RecordsUnavailableFnOSAttachmentWithoutCorruptingArchive`（导出异常保护）及网关 `TestLifecycle`、`TestExactPageBoundaryAndExifThumbnail`、`TestLoadHTTPAppsValidation`。
+- 实机联调：按[联合验证手册第 2 节](./acceptance-explore-fnos.md#2-连接隔离飞牛验证目录选图和上传)在 Windows 本机临时启动源码并直连隔离 fnOS 0.2.1 FPK。
 
 ### L3 · 本轮记录
 
@@ -118,10 +108,12 @@ if (Test-Path "$snapshot\interop\interop_test.go") {
 
 1. 核对测试机标识、架构、版本、空间、测试卷和快照。仅在隔离机应用中心允许安装该调试包时手动安装。遇到签名限制记录安装错误，停止安装。测试环境的浏览器、Memos 和网关均使用可信证书，禁止关闭校验。
 2. 从飞牛桌面打开“飞牛文件与照片网关”。通过系统选择器授权 A 的测试目录，刷新列表，设置默认上传目录。重新打开应仍显示该目录。此入口依赖桌面 Unix Socket。确认切到 B 后不会显示 A 的目录。
-3. 在网关应用自己的 `TRIM_PKGETC` 放置 `server.crt`、`server.key`、`clients.crt`。最后一个文件是专用客户端 CA。服务端证书 SAN 与测试地址一致。私钥仅应用账号可读。只重启隔离网关，观察应用状态和 `TRIM_PKGVAR/gateway.log`。
-4. 向独立 Memos 测试进程只读提供 `client.crt`、`client.key`、`server-ca.crt`。设置 `MEMOS_FNOS_GATEWAY_TLS` 为三者所在的进程内目录。容器内应使用挂载后的路径。使用配套 Memos 可执行文件，在隔离的 Linux 项目工作目录内指定全新 SQLite 数据目录，限定测试网络。可用启动参数为 `--driver sqlite --data ./lab-data --addr 127.0.0.1 --port 8081 --config-apply off`，仅供同机或本机反向代理访问。启动前确认没有外部 DSN。此步骤未在真机执行。
-5. 在 Memos 管理员「设置 → 存储」的 `fnOS HTTPS URL` 字段输入测试网关 HTTPS 根地址，如 `https://gateway.lab.example.test:18543/`。示例域名须替换为受信任的隔离地址。不要附加 `/v1`、相册路径或飞牛桌面路径。重新加载页面核对保存值。
-6. 在 Memos 编辑器打开「＋ → fnOS NAS」。在浏览器开发者工具“网络”中筛选 `/file/fnos/`，仅观察页面发起的请求。无需复制认证头。启用网关后，普通附件上传也走该网关，请勿连接旧实例。
+3. **配置通信方式（二选一，隔离联调优先使用内网 HTTP）**：
+   - **内网 HTTP（0.2.1）**：飞牛管理员打开网关桌面界面「3. 接入应用管理」直接新增应用密钥（无需 SSH 和重启，密钥摘要保存于 `TRIM_PKGVAR/http-apps.json`，也兼容 `TRIM_PKGETC/http.keys`），确认顶部状态显示 `HTTP API :18543 运行中`；Memos 进程设置 `MEMOS_FNOS_GATEWAY_HTTP_KEY` 并在「设置 → 存储」保存 `http://<隔离NAS内网IP>:18543/`（若误填 `https://` 须在保存时被 400 拒绝）。
+   - **双向 TLS**：在网关 `TRIM_PKGETC` 放置 `server.crt`、`server.key`、`clients.crt`（专用客户端 CA），向 Memos 进程只读提供 `client.crt`、`client.key`、`server-ca.crt` 并设置 `MEMOS_FNOS_GATEWAY_TLS` 为三者所在目录；Memos「设置 → 存储」保存 `https://gateway.lab.example.test:18543/`。
+4. **本地测试启动参数**：在项目工作目录指定全新 SQLite 数据目录，限定测试网络：`go run -buildvcs=true ./cmd/memos --driver sqlite --data ./lab-data --addr 127.0.0.1 --port 8082 --config-apply off`，仅供本机访问。启动前清理其他 `MEMOS_*` 环境变量。
+5. 重新加载「设置 → 存储」页面核对保存值，确认无旧 WebDAV/CLI 配置干扰。
+6. 在 Memos 编辑器打开「＋ → fnOS NAS」。在浏览器开发者工具“网络”中筛选 `/file/fnos/`，仅观察页面发起的请求。启用网关后，普通附件上传也走该网关，请勿连接旧实例。
 
 | 观察点 | 预期及能证明的范围 |
 | --- | --- |

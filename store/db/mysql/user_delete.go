@@ -375,7 +375,7 @@ func deleteMemosTx(ctx context.Context, tx *sql.Tx, memoIDs []int32) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM memo WHERE id IN `+clause, args...); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM memo_bookmark WHERE memo_id IN `+clause, args...); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM memo_bookmark WHERE memo_uid IS NULL AND memo_id IN `+clause, args...); err != nil {
 			return err
 		}
 	}

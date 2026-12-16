@@ -145,3 +145,106 @@ func TestFnOSGatewayAttachmentLifecycle(t *testing.T) {
 	require.Error(t, err)
 	require.NoError(t, stores.DeleteAttachment(ctx, &store.DeleteAttachment{ID: stored.ID}))
 }
+
+func TestFnOSGatewayHTTPModeLifecycle(t *testing.T) {
+	svc, fs, stores, cleanup := newShareAttachmentTestServices(t.Context(), t)
+	defer cleanup()
+	defer svc.CloseUploads()
+	fs.FnOSPhotos = svc
+	owner, err := stores.CreateUser(t.Context(), &store.User{Username: "nashttp", Role: store.RoleAdmin})
+	require.NoError(t, err)
+	ctx := auth.SetUserInContext(t.Context(), owner, "")
+
+	httpKey := strings.Repeat("ab", 32)
+	t.Setenv("MEMOS_FNOS_GATEWAY_TLS", "")
+	t.Setenv("MEMOS_FNOS_GATEWAY_HTTP_KEY", httpKey)
+
+	ref := strings.Repeat("b", 64)
+	var revoked atomic.Bool
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+httpKey ||
+			r.Header.Get("X-App-Subject") != fnos.Subject(owner.ID, owner.CreatedTs) ||
+			revoked.Load() {
+			w.WriteHeader(403)
+			return
+		}
+		switch r.URL.Path {
+		case "/v1/transfers":
+			if r.Method == "PATCH" {
+				data, _ := io.ReadAll(r.Body)
+				offset := len(data)
+				if r.URL.Query().Get("offset") == "3" {
+					offset += 3
+				}
+				_ = json.NewEncoder(w).Encode(map[string]int{"offset": offset})
+				return
+			}
+			_, _ = w.Write([]byte(`{"offset":0}`))
+		case "/v1/uploads":
+			b, err := io.ReadAll(r.Body)
+			if err != nil || string(b) != "abcdef" || r.Header.Get("Idempotency-Key") == "" {
+				w.WriteHeader(400)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"objectRef": ref, "size": 6})
+		case "/v1/resolve":
+			_ = json.NewEncoder(w).Encode(map[string]any{"objectRef": ref, "size": 6, "name": "existing.png", "type": "image/png"})
+		case "/v1/content":
+			http.ServeContent(w, r, "a.txt", time.Time{}, strings.NewReader("abcdef"))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer gateway.Close()
+
+	mux := http.NewServeMux()
+	fs.RegisterRoutes(mux, http.NotFoundHandler())
+	require.NoError(t, fs.RegisterFnOSRoutes(mux))
+	token, _, err := auth.GenerateAccessTokenV2(owner.ID, owner.Username, string(owner.Role), string(owner.RowStatus), owner.PasswordHash, []byte(svc.Secret))
+	require.NoError(t, err)
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+		r.Header.Set("Authorization", "Bearer "+token)
+		if method == "GET" {
+			r.Header.Set("Range", "bytes=1-3")
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	// Reject mismatched scheme and verify mode metadata in config.
+	require.Equal(t, 400, send("PUT", "/file/fnos/config", `{"url":"https://192.168.1.20:18543/"}`).Code)
+	require.Equal(t, 200, send("PUT", "/file/fnos/config", `{"url":"`+gateway.URL+`"}`).Code)
+	cfgResp := send("GET", "/file/fnos/config", "")
+	require.Equal(t, 200, cfgResp.Code)
+	require.Contains(t, cfgResp.Body.String(), `"mode":"http"`)
+
+	// Reject overlong filename upfront before allocating a chunked transfer.
+	_, err = svc.UploadAttachment(ctx, &apipb.UploadAttachmentRequest{
+		Upload: &apipb.UploadAttachmentRequest_Spec{
+			Spec: &apipb.UploadAttachmentSpec{
+				Attachment: &apipb.Attachment{Filename: strings.Repeat("a", fnos.MaxFilenameBytes+1) + ".txt"},
+				TotalSize:  6,
+			},
+		},
+		Data: []byte("abc"),
+	})
+	require.Error(t, err)
+
+	start, err := svc.UploadAttachment(ctx, &apipb.UploadAttachmentRequest{
+		Upload: &apipb.UploadAttachmentRequest_Spec{Spec: &apipb.UploadAttachmentSpec{Attachment: &apipb.Attachment{Filename: "a.txt"}, TotalSize: 6}},
+		Data:   []byte("abc"),
+	})
+	require.NoError(t, err)
+	finish := &apipb.UploadAttachmentRequest{Upload: &apipb.UploadAttachmentRequest_UploadId{UploadId: start.UploadId}, Data: []byte("def"), WriteOffset: 3, FinishWrite: true}
+	result, err := svc.UploadAttachment(ctx, finish)
+	require.NoError(t, err)
+	uid := strings.TrimPrefix(result.Attachment.Name, "attachments/")
+	got := send("GET", "/file/attachments/"+uid, "")
+	require.Equal(t, 206, got.Code)
+	require.Equal(t, "bcd", got.Body.String())
+
+	revoked.Store(true)
+	require.Equal(t, 403, send("GET", "/file/attachments/"+uid, "").Code)
+}

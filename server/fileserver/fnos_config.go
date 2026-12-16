@@ -34,6 +34,7 @@ type fnosConfiguration struct {
 type fnosAddress struct {
 	URL    string `json:"url"`
 	Source string `json:"source,omitempty"`
+	Mode   string `json:"mode,omitempty"`
 }
 
 // RegisterFnOSRoutes exposes fnOS configuration and photos to authorized users.
@@ -145,7 +146,7 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || json.Unmarshal(data, &input) != nil || input.URL == nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid fnOS address"}
 	}
-	root, err := parseFnOSAddress(*input.URL, c.native != nil || c.gateway)
+	root, err := c.parseAddress(*input.URL)
 	if err != nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: err.Error()}
 	}
@@ -216,6 +217,20 @@ func (c *fnosConfiguration) readRoot() *url.URL {
 	return c.root
 }
 
+func (c *fnosConfiguration) parseAddress(raw string) (*url.URL, error) {
+	if c.gateway {
+		base, err := fnos.ParseGatewayAddress(raw)
+		if err != nil {
+			return nil, err
+		}
+		if err := fnos.ValidateModeAddress(base); err != nil {
+			return nil, err
+		}
+		return base, nil
+	}
+	return parseFnOSAddress(raw, c.native != nil)
+}
+
 func parseFnOSAddress(raw string, native bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -247,6 +262,7 @@ func (c *fnosConfiguration) address(root *url.URL) fnosAddress {
 	}
 	if c.gateway {
 		address.Source = "gateway"
+		address.Mode = fnos.Mode()
 	}
 	return address
 }

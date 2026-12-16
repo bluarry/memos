@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/pages/Home";
 
@@ -28,6 +29,15 @@ vi.mock("@/components/MemoView", () => ({
     return <div data-testid="memo-view" />;
   },
 }));
+vi.mock("@/components/MemoView/ExploreThread", () => ({ default: () => null }));
+vi.mock("@/components/BookmarkCollection", () => ({ default: () => null }));
+
+const renderHome = () =>
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>,
+  );
 
 vi.mock("@/components/PagedMemoList", () => ({
   default: ({
@@ -111,7 +121,7 @@ describe("<Home>", () => {
     state.filterOptions = undefined;
   });
   it("renders the editor and memo cards synchronously without blank placeholders", () => {
-    render(<Home />);
+    renderHome();
 
     expect(screen.getByTestId("memo-editor")).toBeInTheDocument();
     expect(screen.getByTestId("memo-view")).toBeInTheDocument();
@@ -125,15 +135,16 @@ describe("<Home>", () => {
 
   it("shows another creator's matching memos without offering an editor", () => {
     state.creatorUsername = "alice";
-    render(<Home />);
+    renderHome();
     expect(state.listProps).toMatchObject({ contextFilter: 'creator == "users/alice"' });
-    expect(state.memoViewProps).toMatchObject({ showCreator: false });
+    expect(state.memoViewProps).toMatchObject({ showCreator: true, feedFooter: expect.anything() });
+    expect(state.filterOptions).toMatchObject({ topLevelOnly: true });
     expect(screen.queryByTestId("memo-editor")).not.toBeInTheDocument();
   });
 
   it("filters the feed and sets new memo placement to the selected Space", () => {
     state.selectedSpaceName = "spaces/product";
-    render(<Home />);
+    renderHome();
 
     expect(state.listProps).toMatchObject({ contextFilter: 'space == "spaces/product"' });
     expect(state.editorProps).toMatchObject({

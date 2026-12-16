@@ -20,25 +20,27 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MemoService_ListMemos_FullMethodName            = "/memos.api.MemoService/ListMemos"
-	MemoService_GetMemo_FullMethodName              = "/memos.api.MemoService/GetMemo"
-	MemoService_CreateMemo_FullMethodName           = "/memos.api.MemoService/CreateMemo"
-	MemoService_UpdateMemo_FullMethodName           = "/memos.api.MemoService/UpdateMemo"
-	MemoService_DeleteMemo_FullMethodName           = "/memos.api.MemoService/DeleteMemo"
-	MemoService_SemanticSearchMemos_FullMethodName  = "/memos.api.MemoService/SemanticSearchMemos"
-	MemoService_ListMemoAttachments_FullMethodName  = "/memos.api.MemoService/ListMemoAttachments"
-	MemoService_SetMemoAttachments_FullMethodName   = "/memos.api.MemoService/SetMemoAttachments"
-	MemoService_ListMemoRelations_FullMethodName    = "/memos.api.MemoService/ListMemoRelations"
-	MemoService_SetMemoRelations_FullMethodName     = "/memos.api.MemoService/SetMemoRelations"
-	MemoService_ListMemoReactions_FullMethodName    = "/memos.api.MemoService/ListMemoReactions"
-	MemoService_DeleteMemoReaction_FullMethodName   = "/memos.api.MemoService/DeleteMemoReaction"
-	MemoService_UpsertMemoReaction_FullMethodName   = "/memos.api.MemoService/UpsertMemoReaction"
-	MemoService_ListMemoShares_FullMethodName       = "/memos.api.MemoService/ListMemoShares"
-	MemoService_CreateMemoShare_FullMethodName      = "/memos.api.MemoService/CreateMemoShare"
-	MemoService_DeleteMemoShare_FullMethodName      = "/memos.api.MemoService/DeleteMemoShare"
-	MemoService_GetSharedMemo_FullMethodName        = "/memos.api.MemoService/GetSharedMemo"
-	MemoService_GetLinkMetadata_FullMethodName      = "/memos.api.MemoService/GetLinkMetadata"
-	MemoService_BatchGetLinkMetadata_FullMethodName = "/memos.api.MemoService/BatchGetLinkMetadata"
+	MemoService_ListMemos_FullMethodName                  = "/memos.api.MemoService/ListMemos"
+	MemoService_ListMemoBookmarkSnapshots_FullMethodName  = "/memos.api.MemoService/ListMemoBookmarkSnapshots"
+	MemoService_DeleteMemoBookmarkSnapshot_FullMethodName = "/memos.api.MemoService/DeleteMemoBookmarkSnapshot"
+	MemoService_GetMemo_FullMethodName                    = "/memos.api.MemoService/GetMemo"
+	MemoService_CreateMemo_FullMethodName                 = "/memos.api.MemoService/CreateMemo"
+	MemoService_UpdateMemo_FullMethodName                 = "/memos.api.MemoService/UpdateMemo"
+	MemoService_DeleteMemo_FullMethodName                 = "/memos.api.MemoService/DeleteMemo"
+	MemoService_SemanticSearchMemos_FullMethodName        = "/memos.api.MemoService/SemanticSearchMemos"
+	MemoService_ListMemoAttachments_FullMethodName        = "/memos.api.MemoService/ListMemoAttachments"
+	MemoService_SetMemoAttachments_FullMethodName         = "/memos.api.MemoService/SetMemoAttachments"
+	MemoService_ListMemoRelations_FullMethodName          = "/memos.api.MemoService/ListMemoRelations"
+	MemoService_SetMemoRelations_FullMethodName           = "/memos.api.MemoService/SetMemoRelations"
+	MemoService_ListMemoReactions_FullMethodName          = "/memos.api.MemoService/ListMemoReactions"
+	MemoService_DeleteMemoReaction_FullMethodName         = "/memos.api.MemoService/DeleteMemoReaction"
+	MemoService_UpsertMemoReaction_FullMethodName         = "/memos.api.MemoService/UpsertMemoReaction"
+	MemoService_ListMemoShares_FullMethodName             = "/memos.api.MemoService/ListMemoShares"
+	MemoService_CreateMemoShare_FullMethodName            = "/memos.api.MemoService/CreateMemoShare"
+	MemoService_DeleteMemoShare_FullMethodName            = "/memos.api.MemoService/DeleteMemoShare"
+	MemoService_GetSharedMemo_FullMethodName              = "/memos.api.MemoService/GetSharedMemo"
+	MemoService_GetLinkMetadata_FullMethodName            = "/memos.api.MemoService/GetLinkMetadata"
+	MemoService_BatchGetLinkMetadata_FullMethodName       = "/memos.api.MemoService/BatchGetLinkMetadata"
 )
 
 // MemoServiceClient is the client API for MemoService service.
@@ -52,6 +54,10 @@ type MemoServiceClient interface {
 	// to top-level memos with the filter `parent == null`. Anonymous callers can
 	// list only when the instance allows public access.
 	ListMemos(ctx context.Context, in *ListMemosRequest, opts ...grpc.CallOption) (*ListMemosResponse, error)
+	// Lists the current user's private copies saved at bookmark time.
+	ListMemoBookmarkSnapshots(ctx context.Context, in *ListMemoBookmarkSnapshotsRequest, opts ...grpc.CallOption) (*ListMemoBookmarkSnapshotsResponse, error)
+	// Removes the current user's saved copy, even if the original was deleted.
+	DeleteMemoBookmarkSnapshot(ctx context.Context, in *DeleteMemoBookmarkSnapshotRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// GetMemo gets a memo. Requires read access to the memo.
 	GetMemo(ctx context.Context, in *GetMemoRequest, opts ...grpc.CallOption) (*Memo, error)
 	// CreateMemo creates a memo owned by the authenticated user. The request body
@@ -60,7 +66,7 @@ type MemoServiceClient interface {
 	// the caller and not archived. Requires authentication.
 	CreateMemo(ctx context.Context, in *CreateMemoRequest, opts ...grpc.CallOption) (*Memo, error)
 	// UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-	// creator or an instance administrator.
+	// creator or an instance administrator, except for a reader's private bookmark.
 	UpdateMemo(ctx context.Context, in *UpdateMemoRequest, opts ...grpc.CallOption) (*Memo, error)
 	// DeleteMemo deletes the named memo and its comment subtree, including nested
 	// replies and their owned resources. It removes incident relations for all
@@ -126,6 +132,26 @@ func (c *memoServiceClient) ListMemos(ctx context.Context, in *ListMemosRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMemosResponse)
 	err := c.cc.Invoke(ctx, MemoService_ListMemos_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoServiceClient) ListMemoBookmarkSnapshots(ctx context.Context, in *ListMemoBookmarkSnapshotsRequest, opts ...grpc.CallOption) (*ListMemoBookmarkSnapshotsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMemoBookmarkSnapshotsResponse)
+	err := c.cc.Invoke(ctx, MemoService_ListMemoBookmarkSnapshots_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoServiceClient) DeleteMemoBookmarkSnapshot(ctx context.Context, in *DeleteMemoBookmarkSnapshotRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, MemoService_DeleteMemoBookmarkSnapshot_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -323,6 +349,10 @@ type MemoServiceServer interface {
 	// to top-level memos with the filter `parent == null`. Anonymous callers can
 	// list only when the instance allows public access.
 	ListMemos(context.Context, *ListMemosRequest) (*ListMemosResponse, error)
+	// Lists the current user's private copies saved at bookmark time.
+	ListMemoBookmarkSnapshots(context.Context, *ListMemoBookmarkSnapshotsRequest) (*ListMemoBookmarkSnapshotsResponse, error)
+	// Removes the current user's saved copy, even if the original was deleted.
+	DeleteMemoBookmarkSnapshot(context.Context, *DeleteMemoBookmarkSnapshotRequest) (*emptypb.Empty, error)
 	// GetMemo gets a memo. Requires read access to the memo.
 	GetMemo(context.Context, *GetMemoRequest) (*Memo, error)
 	// CreateMemo creates a memo owned by the authenticated user. The request body
@@ -331,7 +361,7 @@ type MemoServiceServer interface {
 	// the caller and not archived. Requires authentication.
 	CreateMemo(context.Context, *CreateMemoRequest) (*Memo, error)
 	// UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-	// creator or an instance administrator.
+	// creator or an instance administrator, except for a reader's private bookmark.
 	UpdateMemo(context.Context, *UpdateMemoRequest) (*Memo, error)
 	// DeleteMemo deletes the named memo and its comment subtree, including nested
 	// replies and their owned resources. It removes incident relations for all
@@ -395,6 +425,12 @@ type UnimplementedMemoServiceServer struct{}
 
 func (UnimplementedMemoServiceServer) ListMemos(context.Context, *ListMemosRequest) (*ListMemosResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMemos not implemented")
+}
+func (UnimplementedMemoServiceServer) ListMemoBookmarkSnapshots(context.Context, *ListMemoBookmarkSnapshotsRequest) (*ListMemoBookmarkSnapshotsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMemoBookmarkSnapshots not implemented")
+}
+func (UnimplementedMemoServiceServer) DeleteMemoBookmarkSnapshot(context.Context, *DeleteMemoBookmarkSnapshotRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMemoBookmarkSnapshot not implemented")
 }
 func (UnimplementedMemoServiceServer) GetMemo(context.Context, *GetMemoRequest) (*Memo, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMemo not implemented")
@@ -485,6 +521,42 @@ func _MemoService_ListMemos_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MemoServiceServer).ListMemos(ctx, req.(*ListMemosRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoService_ListMemoBookmarkSnapshots_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMemoBookmarkSnapshotsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoServiceServer).ListMemoBookmarkSnapshots(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoService_ListMemoBookmarkSnapshots_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoServiceServer).ListMemoBookmarkSnapshots(ctx, req.(*ListMemoBookmarkSnapshotsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoService_DeleteMemoBookmarkSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMemoBookmarkSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoServiceServer).DeleteMemoBookmarkSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoService_DeleteMemoBookmarkSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoServiceServer).DeleteMemoBookmarkSnapshot(ctx, req.(*DeleteMemoBookmarkSnapshotRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -823,6 +895,14 @@ var MemoService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListMemos",
 			Handler:    _MemoService_ListMemos_Handler,
+		},
+		{
+			MethodName: "ListMemoBookmarkSnapshots",
+			Handler:    _MemoService_ListMemoBookmarkSnapshots_Handler,
+		},
+		{
+			MethodName: "DeleteMemoBookmarkSnapshot",
+			Handler:    _MemoService_DeleteMemoBookmarkSnapshot_Handler,
 		},
 		{
 			MethodName: "GetMemo",

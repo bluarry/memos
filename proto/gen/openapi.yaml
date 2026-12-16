@@ -1150,6 +1150,29 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/memos/{memo}/bookmarkSnapshot:
+        delete:
+            tags:
+                - MemoService
+            description: Removes the current user's saved copy, even if the original was deleted.
+            operationId: MemoService_DeleteMemoBookmarkSnapshot
+            parameters:
+                - name: memo
+                  in: path
+                  description: The memo id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/memos/{memo}/reactions:
         get:
             tags:
@@ -1418,6 +1441,39 @@ paths:
                 "200":
                     description: OK
                     content: {}
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/memos:bookmarkSnapshots:
+        get:
+            tags:
+                - MemoService
+            description: Lists the current user's private copies saved at bookmark time.
+            operationId: MemoService_ListMemoBookmarkSnapshots
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: query
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListMemoBookmarkSnapshotsResponse'
                 default:
                     description: Default error response
                     content:
@@ -4578,6 +4634,15 @@ components:
                     type: string
                     description: A token to retrieve the next page. Empty when there are no more pages.
             description: Response message for MemoService.ListMemoAttachments.
+        ListMemoBookmarkSnapshotsResponse:
+            type: object
+            properties:
+                snapshots:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MemoBookmarkSnapshot'
+                nextPageToken:
+                    type: string
         ListMemoReactionsResponse:
             type: object
             properties:
@@ -4933,6 +4998,30 @@ components:
                         Optional. The caller's private bookmark. Set through UpdateMemo with
                          bookmarked as the only update path. Ignored on creation.
             description: Memo is a Markdown note written by a user.
+        MemoBookmarkSnapshot:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: The original memo name, which may no longer be readable or exist.
+                content:
+                    type: string
+                creatorName:
+                    type: string
+                createTime:
+                    type: string
+                    format: date-time
+                liveOnly:
+                    type: boolean
+                    description: True for a pre-upgrade bookmark with readable source content and no saved copy.
+                tags:
+                    type: array
+                    items:
+                        type: string
+                updateTime:
+                    type: string
+                    format: date-time
+            description: Request message for MemoService.ListMemos.
         MemoRelation:
             required:
                 - memo

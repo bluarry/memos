@@ -155,7 +155,8 @@ export function useFnOSPreview(dir: string, item: GatewayItem) {
   return useQuery({
     queryKey: ["fnos", user?.name, "gateway", dir, item.name, item.ref],
     gcTime: 0,
-    retry: false,
+    retry: (count, error) => count < 2 && error instanceof Error && (error.cause === 429 || error.cause === 503),
+    retryDelay: (attempt) => 300 * (attempt + 1),
     queryFn: async ({ signal }) => (await request("preview?" + photoParams(dir, item), { signal })).blob(),
   });
 }

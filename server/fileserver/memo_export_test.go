@@ -17,6 +17,7 @@ import (
 	"github.com/usememos/memos/internal/httphandler"
 	"github.com/usememos/memos/internal/ratelimit"
 	apipb "github.com/usememos/memos/proto/gen/api"
+	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/server/api"
 	"github.com/usememos/memos/server/auth"
 	"github.com/usememos/memos/store"
@@ -214,4 +215,41 @@ func TestServeMemoExport_RouteDisabledWithoutExporter(t *testing.T) {
 
 	f.fs.MemoExporter = nil
 	require.Equal(t, http.StatusNotFound, f.request(ctx, t, http.MethodGet, f.member.Username, f.admin).Code)
+}
+
+func TestServeMemoExport_RecordsUnavailableFnOSAttachmentWithoutCorruptingArchive(t *testing.T) {
+	ctx := context.Background()
+	f, cleanup := newMemoExportFixture(ctx, t)
+	defer cleanup()
+
+	memberMemos, err := f.stores.ListMemos(ctx, &store.FindMemo{CreatorID: &f.member.ID})
+	require.NoError(t, err)
+	require.NotEmpty(t, memberMemos)
+	_, err = f.stores.CreateAttachment(ctx, &store.Attachment{
+		UID:         "fnosUnavailable1",
+		CreatorID:   f.member.ID,
+		MemoID:      &memberMemos[0].ID,
+		Filename:    "nas.png",
+		Type:        "image/png",
+		Size:        128,
+		StorageType: storepb.AttachmentStorageType_FNOS,
+		Reference:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+	})
+	require.NoError(t, err)
+
+	recorder := f.request(ctx, t, http.MethodGet, f.member.Username, f.admin)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	archive, err := memoexport.Read(bytes.NewReader(recorder.Body.Bytes()), int64(recorder.Body.Len()))
+	require.NoError(t, err)
+	var found bool
+	for _, memo := range archive.Memos {
+		for _, att := range memo.Attachments {
+			if att.UID == "fnosUnavailable1" {
+				found = true
+				require.Equal(t, "fnos attachment unavailable", att.UnavailableReason)
+				require.Empty(t, att.Path)
+			}
+		}
+	}
+	require.True(t, found)
 }

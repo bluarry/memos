@@ -2,10 +2,9 @@ import { Button } from "@usememos/ui";
 import { MessageCircleIcon } from "lucide-react";
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { MemoEditor, preloadMemoEditing } from "@/components/MemoEditor";
-import MemoView from "@/components/MemoView";
+import { ThreadComment } from "@/components/MemoView/ExploreThread";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { MEMO_COMMENTS_ANCHOR_ID } from "@/lib/memo-comments";
-import { extractMemoIdFromName } from "@/lib/resource-names";
 import { State } from "@/types/proto/api/common_pb";
 import type { Memo } from "@/types/proto/api/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -112,9 +111,7 @@ const MemoCommentSection = forwardRef<MemoCommentSectionHandle, Props>(
             </div>
           )}
           {comments.map((comment) => (
-            <div className="w-full" key={comment.name} id={extractMemoIdFromName(comment.name)}>
-              <MemoView memo={comment} parentPage={parentPage} showCreator showSpace compact />
-            </div>
+            <ThreadComment key={comment.name} comment={comment} parentPage={parentPage} />
           ))}
           {hasMoreComments && (
             <div className="w-full mt-4 flex justify-center">

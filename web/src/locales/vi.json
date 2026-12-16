@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Phiên bản đã lưu",
+    "latest-version": "Phiên bản mới nhất",
     "like": "Thích",
     "unlike": "Bỏ thích",
     "save": "Lưu",

@@ -411,7 +411,7 @@ func (s *APIService) UpdateMemo(ctx context.Context, request *apipb.UpdateMemoRe
 		if err := s.throttleAndCharge(ratelimit.ScopeWriteUser, userKey(user.ID), 1); err != nil {
 			return nil, err
 		}
-		if err := s.Store.SetMemoBookmark(ctx, user.ID, memo.ID, request.Memo.Bookmarked); err != nil {
+		if err := s.setMemoBookmark(ctx, user.ID, memo, request.Memo.Bookmarked); err != nil {
 			return nil, status.Errorf(codes.Internal, "failed to update bookmark")
 		}
 		return s.GetMemo(ctx, &apipb.GetMemoRequest{Name: request.Memo.Name})

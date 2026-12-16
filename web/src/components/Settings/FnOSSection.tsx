@@ -15,6 +15,7 @@ export default function FnOSSection() {
 
   const address = draft ?? config.data?.url ?? "";
   const gateway = config.data?.source === "gateway";
+  const gatewayHTTPS = gateway && config.data?.mode === "https";
   const native = config.data?.source === "photos" || gateway;
   return (
     <SettingGroup title={gateway ? `${t("setting.storage.current-storage")} · fnOS NAS` : "fnOS NAS"} showSeparator>
@@ -37,7 +38,7 @@ export default function FnOSSection() {
           }}
         >
           <Field.Root invalid={Boolean(fieldErrors.errors.url)} disabled={save.isPending}>
-            <Field.Label>{native ? "fnOS HTTPS URL" : "WebDAV URL"}</Field.Label>
+            <Field.Label>{gateway ? (gatewayHTTPS ? "fnOS HTTPS URL" : "fnOS Gateway URL") : native ? "fnOS HTTPS URL" : "WebDAV URL"}</Field.Label>
             <Input
               type="url"
               inputMode="url"
@@ -45,7 +46,9 @@ export default function FnOSSection() {
               spellCheck={false}
               placeholder={
                 gateway
-                  ? "https://nas.example.test:18543/"
+                  ? gatewayHTTPS
+                    ? "https://gateway.lab.example.test:18543/"
+                    : "http://192.168.1.20:18543/"
                   : native
                     ? "https://nas.example.test:5667/"
                     : "https://nas.example.test:5006/Photos/Memos/"

@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "收藏時的版本",
+    "latest-version": "原文最新版",
     "like": "讚",
     "unlike": "收回讚",
     "save": "收藏",

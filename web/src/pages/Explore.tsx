@@ -2,6 +2,7 @@ import { Button } from "@usememos/ui";
 import { BookmarkIcon, PenLineIcon, Rows3Icon } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import BookmarkCollection from "@/components/BookmarkCollection";
 import { MemoEditor, preloadMemoEditing } from "@/components/MemoEditor";
 import MemoView from "@/components/MemoView";
 import ExploreThread from "@/components/MemoView/ExploreThread";
@@ -32,48 +33,50 @@ export default function Explore() {
     setWriting(false);
   };
 
+  const header = (
+    <div className="mb-3 flex flex-wrap items-center gap-1" aria-label={t("common.explore")} role="group">
+      {user ? (
+        <>
+          <Button variant={saved ? "ghost" : "neutral"} icon={<Rows3Icon />} aria-pressed={!saved} onClick={() => select(false)}>
+            {t("common.all")}
+          </Button>
+          <Button variant={saved ? "neutral" : "ghost"} icon={<BookmarkIcon />} aria-pressed={saved} onClick={() => select(true)}>
+            {t("feed.bookmarks")}
+          </Button>
+          {!saved && isUserSettingsInitialized && !writing && (
+            <Button
+              className="ms-auto"
+              variant="primary"
+              icon={<PenLineIcon />}
+              onPointerEnter={preloadMemoEditing}
+              onFocus={preloadMemoEditing}
+              onClick={() => setWriting(true)}
+            >
+              {t("editor.new-memo")}
+            </Button>
+          )}
+        </>
+      ) : (
+        <h1 className="mu-title">{t("common.explore")}</h1>
+      )}
+    </div>
+  );
+  if (saved) return <BookmarkCollection key={user?.name} header={header} />;
+
   return (
     <NewMemoProvider>
       <PagedMemoList
         singleColumn
         showCreator
-        bookmarkedOnly={saved}
-        showPending={Boolean(user) && !saved}
+        showPending={Boolean(user)}
         contextFilter={contextFilter}
         filter={filter}
         orderBy={orderBy}
         listSort={listSort}
-        emptyState={<EmptyLine message={t(saved ? "feed.empty" : "memo.no-memos-yet")} />}
-        renderHeader={() => (
-          <div className="mb-3 flex flex-wrap items-center gap-1" aria-label={t("common.explore")} role="group">
-            {user ? (
-              <>
-                <Button variant={saved ? "ghost" : "neutral"} icon={<Rows3Icon />} aria-pressed={!saved} onClick={() => select(false)}>
-                  {t("common.all")}
-                </Button>
-                <Button variant={saved ? "neutral" : "ghost"} icon={<BookmarkIcon />} aria-pressed={saved} onClick={() => select(true)}>
-                  {t("feed.bookmarks")}
-                </Button>
-                {!saved && isUserSettingsInitialized && !writing && (
-                  <Button
-                    className="ms-auto"
-                    variant="primary"
-                    icon={<PenLineIcon />}
-                    onPointerEnter={preloadMemoEditing}
-                    onFocus={preloadMemoEditing}
-                    onClick={() => setWriting(true)}
-                  >
-                    {t("editor.new-memo")}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <h1 className="mu-title">{t("common.explore")}</h1>
-            )}
-          </div>
-        )}
+        emptyState={<EmptyLine message={t("memo.no-memos-yet")} />}
+        renderHeader={() => header}
         renderLeading={() =>
-          writing && !saved && user && isUserSettingsInitialized ? (
+          writing && user && isUserSettingsInitialized ? (
             <MemoEditor
               draft={{ scope: "explore" }}
               autoFocus

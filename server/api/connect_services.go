@@ -397,6 +397,24 @@ func (s *ConnectServiceHandler) ListMemos(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(resp), nil
 }
 
+// ListMemoBookmarkSnapshots adapts the bookmark list to Connect.
+func (s *ConnectServiceHandler) ListMemoBookmarkSnapshots(ctx context.Context, req *connect.Request[apipb.ListMemoBookmarkSnapshotsRequest]) (*connect.Response[apipb.ListMemoBookmarkSnapshotsResponse], error) {
+	resp, err := s.APIService.ListMemoBookmarkSnapshots(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// DeleteMemoBookmarkSnapshot adapts bookmark removal to Connect.
+func (s *ConnectServiceHandler) DeleteMemoBookmarkSnapshot(ctx context.Context, req *connect.Request[apipb.DeleteMemoBookmarkSnapshotRequest]) (*connect.Response[emptypb.Empty], error) {
+	resp, err := s.APIService.DeleteMemoBookmarkSnapshot(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (s *ConnectServiceHandler) GetMemo(ctx context.Context, req *connect.Request[apipb.GetMemoRequest]) (*connect.Response[apipb.Memo], error) {
 	resp, err := s.APIService.GetMemo(ctx, req.Msg)
 	if err != nil {

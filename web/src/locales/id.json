@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Versi tersimpan",
+    "latest-version": "Versi terbaru",
     "like": "Suka",
     "unlike": "Batal suka",
     "save": "Simpan",

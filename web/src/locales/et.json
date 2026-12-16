@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Salvestatud versioon",
+    "latest-version": "Uusim versioon",
     "like": "Meeldib",
     "unlike": "Eemalda meeldimine",
     "save": "Salvesta",

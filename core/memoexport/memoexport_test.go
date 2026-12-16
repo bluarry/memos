@@ -441,3 +441,39 @@ func TestWriterRefusesRecordBeforeAttachment(t *testing.T) {
 	err := writer.WriteMemo(fixture.memos[1], nil)
 	require.ErrorContains(t, err, "must be written before memo")
 }
+
+func TestArchiveAllowsUnavailableAttachmentRecord(t *testing.T) {
+	var buffer bytes.Buffer
+	writer := NewWriter(&buffer, fixtureExportTime)
+	require.NoError(t, writer.WriteManifest(&Manifest{
+		Generator:  Generator{Name: "memos", Version: "0.31.0"},
+		ExportTime: "2026-09-16T08:30:00Z",
+		Scope:      Scope{Kind: ScopeKindUser, User: &ScopeUser{Username: "steven"}},
+		Counts:     &Counts{Memos: 1, Attachments: 1},
+	}))
+	memo := &Memo{
+		UID:        "Xy7LmN01",
+		Creator:    "steven",
+		CreateTime: "2026-03-01T09:00:00Z",
+		UpdateTime: "2026-03-01T09:00:00Z",
+		State:      "NORMAL",
+		Visibility: "PRIVATE",
+		Attachments: []Attachment{{
+			UID:               "att1c9d",
+			Filename:          "nas-photo.jpg",
+			Type:              "image/jpeg",
+			Size:              4096,
+			UnavailableReason: "fnos attachment unavailable",
+			CreateTime:        "2026-03-01T09:00:00Z",
+		}},
+	}
+	require.NoError(t, writer.WriteMemo(memo, []byte("memo")))
+	require.NoError(t, writer.Close())
+
+	archive := readArchive(t, buffer.Bytes())
+	require.Len(t, archive.Memos, 1)
+	require.Len(t, archive.Memos[0].Attachments, 1)
+	require.Equal(t, "fnos attachment unavailable", archive.Memos[0].Attachments[0].UnavailableReason)
+	_, err := archive.ReadAttachment(&archive.Memos[0].Attachments[0])
+	require.ErrorContains(t, err, "has no bytes in the archive")
+}

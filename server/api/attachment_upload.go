@@ -123,7 +123,15 @@ func (s *APIService) UploadAttachment(ctx context.Context, request *apipb.Upload
 		} else if isQuotaExceeded(err) {
 			// A refused upload cannot succeed by retrying the finish: drop its
 			// bytes and revoke it, so nothing of it stays stored.
-			os.Remove(upload.path)
+			if upload.buffer != nil {
+				if !upload.state.replace {
+					_ = s.gatewayChunk(ctx, upload, "DELETE", 0, nil)
+				}
+				upload.buffer = nil
+				upload.buffered.Store(false)
+			} else {
+				os.Remove(upload.path)
+			}
 			upload.expireTime = time.Time{}
 		}
 	}

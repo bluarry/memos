@@ -90,6 +90,9 @@ func (s *APIService) prepareAttachment(ctx context.Context, request *apipb.Creat
 	if !validateFilename(request.Attachment.Filename) {
 		return nil, status.Errorf(codes.InvalidArgument, "filename contains invalid characters or format")
 	}
+	if fnos.Enabled() && len(request.Attachment.Filename) > fnos.MaxFilenameBytes {
+		return nil, status.Errorf(codes.InvalidArgument, "filename exceeds fnOS gateway limit (%d bytes)", fnos.MaxFilenameBytes)
+	}
 	normalizedMimeType := request.Attachment.Type
 	if normalizedMimeType == "" {
 		mimeType := detectAttachmentMimeType(request.Attachment.Filename, request.Attachment.Content)

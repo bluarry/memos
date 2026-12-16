@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"io"
+	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -228,6 +229,16 @@ func (s *APIService) buildMemoExportRecord(ctx context.Context, writer *memoexpo
 		} else {
 			content, err := s.openAttachmentContent(ctx, attachment)
 			if err != nil {
+				if attachment.StorageType == storepb.AttachmentStorageType_FNOS {
+					slog.Warn("fnOS attachment unavailable during memo export",
+						slog.String("attachment_uid", attachment.UID),
+						slog.String("memo_uid", memo.UID),
+						slog.Any("error", err),
+					)
+					entry.UnavailableReason = "fnos attachment unavailable"
+					record.Attachments = append(record.Attachments, entry)
+					continue
+				}
 				return nil, errors.Wrapf(err, "failed to read attachment %s", attachment.UID)
 			}
 			entry.Path = memoexport.AttachmentPath(attachment.UID, attachment.Filename)

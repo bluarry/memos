@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "גרסה שמורה",
+    "latest-version": "הגרסה העדכנית",
     "like": "אהבתי",
     "unlike": "ביטול אהבתי",
     "save": "שמירה",

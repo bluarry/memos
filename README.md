@@ -57,8 +57,8 @@ directory. Memos keeps attachment metadata and references. Back up the source fi
 Local tests used simulated fnOS permissions and Photos responses. **Access to real named albums is still blocked
 on user-level Photos authorization.**
 
-See the [接入设计](docs/design/fnos-photo-picker.md), [隔离环境验证方案](docs/design/fnos-photo-validation.md)
-and [发现页与评论附件联合验收](docs/design/explore-feed.md) for the current test scope.
+See the [正在开发与验证的特性目录](docs/design/in-progress/README.md)、[接入设计](docs/design/in-progress/fnos-photo-picker.md)、[联调结果与后续改造计划](docs/design/in-progress/fnos-validation-followup.md)、[隔离环境验证方案](docs/design/in-progress/fnos-photo-validation.md)
+and [发现页与评论附件联合验收](docs/design/in-progress/explore-feed.md) for the current test scope.
 
 ## Upgrading
 

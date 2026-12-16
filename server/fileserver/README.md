@@ -40,14 +40,22 @@ the server injects as `MemoExporter`; without it the route answers `404`.
 
 ## fnOS Photos
 
-### FPK gateway 0.2.0 · awaiting device validation
+### FPK gateway 0.2.1 · awaiting device validation
 
 Use the Memos build containing [the gateway routes](fnos_gateway.go) with the separate native
 `FnosPhotoGateway` FPK. Local SQLite tests exercised both applications over mutual TLS with simulated fnOS
 permissions and Photos responses. Installation, real file permissions, album access, indexing and album membership
 still require an authorized, isolated test device. Keep production out of these tests.
 
-#### Connect a test instance
+#### Connect over LAN HTTP
+
+On the isolated fnOS host, set up `TRIM_PKGETC/http.keys` with a random 32-byte key per application
+in hexadecimal. Restart the FPK to enable HTTP on port 18543. Set `MEMOS_FNOS_GATEWAY_HTTP_KEY` to
+the matching key in the Memos process. Save `http://<private-IP>:18543/` in **fnOS Gateway URL**,
+then pair the user with a one-time code in **＋ → fnOS NAS**. Keys and attachments travel in plaintext.
+See the [acceptance instructions](../../docs/design/in-progress/acceptance-explore-fnos.md#2-连接隔离飞牛验证目录选图和上传).
+
+#### Connect over mutual TLS
 
 1. On the isolated fnOS host, provision `server.crt`, `server.key` and `clients.crt` in the FPK's `TRIM_PKGETC`.
    The last file contains the CA for trusted application clients. Use a separate client identity for each application.
@@ -56,7 +64,7 @@ still require an authorized, isolated test device. Keep production out of these 
    gateway for **all new managed attachments**, including ordinary files and comment attachments. The gateway uses
    TLS 1.3. Memos needs no NAS photo mount, CLI profile or WebDAV account in this mode.
 3. As a Memos administrator, open **Settings → Storage → fnOS NAS** and save the gateway's HTTPS root in
-   **fnOS HTTPS URL**, for example `https://gateway.lab.example.test:18543/`. The host must match the server
+   **fnOS Gateway URL**, for example `https://gateway.lab.example.test:18543/`. The host must match the server
    certificate. Memos saves the URL in `{data_dir}/fnos-gateway-url` and appends `/v1/` itself.
 4. As the fnOS user, open the FPK on the desktop, authorize personal directories and choose the default upload
    directory. Generate a single-use code and enter it within three minutes in **＋ → fnOS NAS** in the Memos editor.
@@ -92,8 +100,9 @@ It forwards range requests, uses gateway thumbnails and sets `Cache-Control: pri
 changes can invalidate an existing reference. Deleting a Memos attachment leaves the source file in place.
 Keep the gateway mappings, application identity and source directories with the Memos backup.
 
-See the [integration design](../../docs/design/fnos-photo-picker.md) and
-[validation plan](../../docs/design/fnos-photo-validation.md) for the local checks and outstanding device tests.
+See the [integration design](../../docs/design/in-progress/fnos-photo-picker.md),
+[validation follow-up](../../docs/design/in-progress/fnos-validation-followup.md) and
+[validation plan](../../docs/design/in-progress/fnos-photo-validation.md) for the local checks and outstanding device tests.
 
 ### Legacy integrations
 
@@ -176,7 +185,7 @@ scanned. The picker uses the directory layout and supports JPEG, PNG, GIF and We
 ## Testing
 
 The [fnOS attachment lifecycle test](fnos_gateway_test.go) uses a simulated gateway. Cross-repository tests and
-the criteria for real album access are listed in the [validation plan](../../docs/design/fnos-photo-validation.md).
+the criteria for real album access are listed in the [validation plan](../../docs/design/in-progress/fnos-photo-validation.md).
 
 Unit tests live in [fileserver_test.go](fileserver_test.go), covering permission checks, streaming, thumbnails, and metadata detection. Manual checks:
 

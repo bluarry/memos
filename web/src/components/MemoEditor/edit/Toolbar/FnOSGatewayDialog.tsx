@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, Input, Spinner } from "@usememos/ui";
-import { CheckIcon, FolderIcon, UploadIcon } from "lucide-react";
+import { CheckIcon, FolderIcon, ImageOffIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   fnosUploadId,
@@ -16,6 +16,7 @@ import { useTranslate } from "@/utils/i18n";
 import { uploadService } from "../services/uploadService";
 
 function Preview({ dir, item }: { dir: string; item: GatewayItem }) {
+  const t = useTranslate();
   const preview = useFnOSPreview(dir, item);
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -28,6 +29,14 @@ function Preview({ dir, item }: { dir: string; item: GatewayItem }) {
       URL.revokeObjectURL(src);
     };
   }, [preview.data]);
+  if (preview.isError) {
+    return (
+      <div className="flex aspect-square w-full flex-col items-center justify-center gap-1 bg-mu-surface text-mu-text-secondary">
+        <ImageOffIcon className="mu-icon" />
+        <span className="mu-caption">{t("fnos.unavailable")}</span>
+      </div>
+    );
+  }
   return <img alt={item.name} ref={image} className="aspect-square w-full object-cover" />;
 }
 

@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Lagra versjon",
+    "latest-version": "Nyaste versjon",
     "like": "Likar",
     "unlike": "Fjern likarklikk",
     "save": "Lagre",

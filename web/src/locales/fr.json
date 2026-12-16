@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Version enregistrée",
+    "latest-version": "Dernière version",
     "like": "J’aime",
     "unlike": "Je n’aime plus",
     "save": "Enregistrer",

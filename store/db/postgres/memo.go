@@ -381,7 +381,7 @@ func (d *DB) DeleteMemo(ctx context.Context, delete *store.DeleteMemo) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM memo WHERE id = "+placeholder(1), delete.ID); err != nil {
 		return errors.Wrap(err, "failed to delete memo")
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM memo_bookmark WHERE memo_id = "+placeholder(1), delete.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM memo_bookmark WHERE memo_id = "+placeholder(1)+" AND memo_uid IS NULL", delete.ID); err != nil {
 		return errors.Wrap(err, "failed to delete memo bookmarks")
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM reaction WHERE memo_id = "+placeholder(1), delete.ID); err != nil {

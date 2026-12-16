@@ -1,7 +1,12 @@
+import { Button } from "@usememos/ui";
+import { BookmarkIcon, Rows3Icon } from "lucide-react";
 import { useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import BookmarkCollection from "@/components/BookmarkCollection";
 import { MemoEditor } from "@/components/MemoEditor";
 import { deriveDefaultCreateTimeFromFilters } from "@/components/MemoEditor/edit/utils/deriveDefaultCreateTime";
 import MemoView from "@/components/MemoView";
+import ExploreThread from "@/components/MemoView/ExploreThread";
 import PagedMemoList, { EmptyLine, getMemoKey } from "@/components/PagedMemoList";
 import { useWelcomeGuide, WelcomeGuideDialog } from "@/components/WelcomeGuide";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,11 +29,22 @@ const Home = () => {
   const { claimHomeAutoFocus } = useGlobalMemoEditor();
   const { filters } = useMemoFilterContext();
   const { memoFilter: contextFilter, selectedSpaceName, creatorUsername } = useSpaceContext();
+  const [params, setParams] = useSearchParams();
+  const personalTimeline = Boolean(creatorUsername && !selectedSpaceName);
+  const ownTimeline = Boolean(personalTimeline && user && creatorUsername === user.username);
+  const saved = ownTimeline && params.get("bookmarks") === "1";
+  const selectBookmarks = (show: boolean) => {
+    const next = new URLSearchParams(params);
+    if (show) next.set("bookmarks", "1");
+    else next.delete("bookmarks");
+    setParams(next);
+  };
   const defaultCreateTime = useMemo(() => deriveDefaultCreateTimeFromFilters(filters), [filters]);
 
   const memoFilter = useMemoFilters({
     includeMemoViews: true,
     includePinned: true,
+    topLevelOnly: personalTimeline,
   });
   const canComposeInScope = Boolean(user && (!creatorUsername || creatorUsername === user.username));
   // The welcome guide belongs to the account's own timeline, not to Explore, a space or
@@ -48,6 +64,18 @@ const Home = () => {
     state: State.NORMAL,
   });
 
+  const header = ownTimeline ? (
+    <div className="mb-3 flex flex-wrap gap-1">
+      <Button variant={saved ? "ghost" : "neutral"} icon={<Rows3Icon />} aria-pressed={!saved} onClick={() => selectBookmarks(false)}>
+        {t("common.all")}
+      </Button>
+      <Button variant={saved ? "neutral" : "ghost"} icon={<BookmarkIcon />} aria-pressed={saved} onClick={() => selectBookmarks(true)}>
+        {t("feed.bookmarks")}
+      </Button>
+    </div>
+  ) : undefined;
+  if (saved) return <BookmarkCollection key={user?.name} header={header} />;
+
   return (
     <div ref={rootRef} className="w-full min-h-full bg-mu-canvas text-mu-text">
       <WelcomeGuideDialog
@@ -57,15 +85,18 @@ const Home = () => {
       />
       <NewMemoProvider>
         <PagedMemoList
+          singleColumn={personalTimeline}
+          renderHeader={header ? () => header : undefined}
           renderer={(memo: Memo, { compact }) => (
             <MemoView
               key={getMemoKey(memo)}
               memo={memo}
-              showCreator={!creatorUsername}
+              showCreator={!creatorUsername || personalTimeline}
               showVisibility
               showPinned={honorPinned}
               showSpace={!selectedSpaceName}
               compact={compact}
+              feedFooter={personalTimeline ? <ExploreThread /> : undefined}
             />
           )}
           listSort={listSort}

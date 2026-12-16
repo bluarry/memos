@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "نسخهٔ ذخیره‌شده",
+    "latest-version": "آخرین نسخه",
     "like": "پسندیدن",
     "unlike": "لغو پسند",
     "save": "ذخیره",

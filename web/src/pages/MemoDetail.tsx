@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import MemoCommentSection, { type MemoCommentSectionHandle } from "@/components/MemoCommentSection";
 import MemoParentPlaceholder, { type MemoParentStatus } from "@/components/MemoParentPlaceholder";
 import MemoView, { type MemoViewHandle } from "@/components/MemoView";
+import ExploreThread from "@/components/MemoView/ExploreThread";
 import { createMemoNavigationState, resolveMemoDetailOrigin } from "@/components/MemoView/navigation";
 import OfflineUnavailable from "@/components/OfflineUnavailable";
 import { useAppSidebar } from "@/contexts/AppSidebarContext";
@@ -308,6 +309,7 @@ const MemoDetail = () => {
           showVisibility
           showPinned
           showSpace
+          feedFooter={isShareMode ? undefined : <ExploreThread actionsOnly />}
           onShareImageDialogOpenChange={setShareImageDialogOpen}
         />
         {!isShareMode && (

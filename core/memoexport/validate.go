@@ -170,9 +170,16 @@ func validateMemo(memo *Memo) ([]Warning, error) {
 		if _, err := ParseTime(attachment.CreateTime); err != nil {
 			return nil, fail("attachment %s: createTime is invalid: %v", attachment.UID, err)
 		}
+		setFields := 0
+		for _, present := range []bool{attachment.Path != "", attachment.ExternalLink != "", attachment.UnavailableReason != ""} {
+			if present {
+				setFields++
+			}
+		}
+		if setFields > 1 {
+			return nil, fail("attachment %s: path, externalLink, and unavailableReason are mutually exclusive", attachment.UID)
+		}
 		switch {
-		case attachment.Path != "" && attachment.ExternalLink != "":
-			return nil, fail("attachment %s: path and externalLink are mutually exclusive", attachment.UID)
 		case attachment.Path != "":
 			if err := ValidateEntryName(attachment.Path); err != nil {
 				return nil, fail("attachment %s: path: %v", attachment.UID, err)
@@ -184,8 +191,12 @@ func validateMemo(memo *Memo) ([]Warning, error) {
 				return nil, fail("attachment %s: sha256 is required with path", attachment.UID)
 			}
 		case attachment.ExternalLink != "":
+		case attachment.UnavailableReason != "":
+			if len(attachment.UnavailableReason) > 256 {
+				return nil, fail("attachment %s: unavailableReason is too long", attachment.UID)
+			}
 		default:
-			return nil, fail("attachment %s: one of path or externalLink is required", attachment.UID)
+			return nil, fail("attachment %s: one of path, externalLink, or unavailableReason is required", attachment.UID)
 		}
 	}
 	for _, reaction := range memo.Reactions {

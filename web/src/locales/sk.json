@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Uložená verzia",
+    "latest-version": "Najnovšia verzia",
     "like": "Páči sa mi",
     "unlike": "Zrušiť označenie",
     "save": "Uložiť",

@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Sparad version",
+    "latest-version": "Senaste versionen",
     "like": "Gilla",
     "unlike": "Ta bort gilla-markering",
     "save": "Spara",

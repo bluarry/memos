@@ -58,7 +58,7 @@ func TestMigrationAttachmentIndex(t *testing.T) {
 	require.Equal(t, []int32{memo.ID}, saved)
 	setting, err := ts.GetUncachedInstanceSetting(ctx, &store.FindInstanceSetting{Name: "BASIC"})
 	require.NoError(t, err)
-	require.Equal(t, "26.12.2", setting.GetBasicSetting().SchemaVersion)
+	require.Equal(t, "26.12.3", setting.GetBasicSetting().SchemaVersion)
 	stored, err := ts.GetAttachment(ctx, &store.FindAttachment{ID: &attachment.ID, GetBlob: true})
 	require.NoError(t, err)
 	require.Equal(t, []byte("preserved blob"), stored.Blob)
@@ -85,6 +85,8 @@ func TestMigrationAttachmentLongType(t *testing.T) {
 			require.NoError(t, err)
 			if upgrade {
 				_, err := ts.GetDriver().GetDB().ExecContext(ctx, "DROP INDEX "+attachmentLookupIndex("postgres"))
+				require.NoError(t, err)
+				_, err = ts.GetDriver().GetDB().ExecContext(ctx, "DROP TABLE memo_bookmark")
 				require.NoError(t, err)
 				setSchemaVersion(ctx, t, ts, "26.10.1")
 			}

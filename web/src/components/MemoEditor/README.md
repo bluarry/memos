@@ -63,7 +63,7 @@ default upload directory in the FPK. The editor offers two operations.
 
 - **Select existing photos.** Browse an authorized folder, preview JPEG, PNG or GIF files and select multiple items.
   The experimental Photos adapter also exposes personal and shared albums when configured. Real album authorization
-  is awaiting [device validation](../../../../docs/design/fnos-photo-validation.md). A preview-only item stays a preview.
+  is awaiting [device validation](../../../../docs/design/in-progress/fnos-photo-validation.md). A preview-only item stays a preview.
   The picker resolves each selection into an attachment reference in selection order. Successful items enter the draft
   without uploading the image again. Failed items remain selected for retry.
 - **Upload to fnOS.** The picker uses the normal attachment uploader and adds the returned attachment to the draft.

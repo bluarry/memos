@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Saved version",
+    "latest-version": "Latest version",
     "like": "Like",
     "unlike": "Unlike",
     "save": "Bookmark",

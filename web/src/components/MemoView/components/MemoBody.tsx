@@ -1,6 +1,7 @@
 import { Button } from "@usememos/ui";
 import { EyeIcon } from "lucide-react";
 import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import ClampedSection from "@/components/ClampedSection";
 import { MemoEditor } from "@/components/MemoEditor/MemoEditor";
 import { AttachmentGallery, MemoMetadataRows } from "@/components/MemoMetadata";
@@ -14,6 +15,7 @@ import { canManageMemo } from "@/utils/user";
 import { MemoReactionListView } from "../../MemoReactionListView";
 import { useMemoHandlers } from "../hooks";
 import { useMemoViewContext } from "../MemoViewContext";
+import { createMemoNavigationState, isMemoDetailPath } from "../navigation";
 import type { MemoBodyProps } from "../types";
 import { CreatorDisplay } from "./MemoHeader";
 
@@ -45,6 +47,27 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator, feed }) => {
   } = useMemoViewContext();
 
   const { handleMemoContentClick, handleMemoContentDoubleClick } = useMemoHandlers({ readonly, openEditor, openPreview });
+  const navigate = useNavigate();
+  const location = useLocation();
+  const openOnClick = feed && !isMemoDetailPath(location.pathname, memo.name);
+  const onContentClick = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement;
+    if (
+      openOnClick &&
+      event.button === 0 &&
+      !event.defaultPrevented &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !target.closest("a, button, input, label, select, textarea, img, video, audio, [role=button], [role=link]") &&
+      !window.getSelection()?.toString()
+    ) {
+      navigate(`/${memo.name}`, { state: createMemoNavigationState(parentPage), viewTransition: true });
+      return;
+    }
+    handleMemoContentClick(event);
+  };
 
   const referencedMemos = memo.relations.filter(isReferenceRelation);
   const hasText = memo.content.trim() !== "";
@@ -95,8 +118,8 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator, feed }) => {
                 name={memo.name}
                 parentPage={parentPage}
                 compact={Boolean(compact)}
-                onClick={handleMemoContentClick}
-                onDoubleClick={handleMemoContentDoubleClick}
+                onClick={onContentClick}
+                onDoubleClick={openOnClick ? undefined : handleMemoContentDoubleClick}
               />
             )}
             <AttachmentGallery

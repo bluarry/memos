@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Kaydedilen sürüm",
+    "latest-version": "En son sürüm",
     "like": "Beğen",
     "unlike": "Beğeniyi kaldır",
     "save": "Kaydet",

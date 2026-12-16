@@ -35,6 +35,7 @@ import {
 export const memoKeys = {
   all: ["memos"] as const,
   lists: () => [...memoKeys.all, "list"] as const,
+  bookmarkSnapshots: () => [...memoKeys.all, "bookmarkSnapshots"] as const,
   list: (filters: Partial<ListMemosRequest>) => [...memoKeys.lists(), filters] as const,
   /** An AI search: memos closest in meaning to a phrase. Kept apart from lists, whose order is by time. */
   semanticSearch: (request: Partial<SemanticSearchMemosRequest>) => [...memoKeys.all, "semanticSearch", request] as const,
@@ -544,6 +545,7 @@ export function useUpdateMemo(name: string | undefined) {
       }
       if (updateMask.includes("bookmarked")) {
         void queryClient.invalidateQueries({ queryKey: [...memoKeys.all, "semanticSearch"] });
+        void queryClient.invalidateQueries({ queryKey: memoKeys.bookmarkSnapshots() });
       } else {
         // A personal bookmark changes neither the author statistics nor the attachment library.
         queryClient.invalidateQueries({ queryKey: userKeys.stats() });

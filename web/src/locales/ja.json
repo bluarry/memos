@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "保存時の版",
+    "latest-version": "最新版",
     "like": "いいね",
     "unlike": "いいねを取り消す",
     "save": "保存",

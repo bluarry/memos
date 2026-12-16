@@ -23,6 +23,7 @@ vi.mock("@/contexts/InstanceContext", () => ({ useInstance: () => ({ isInitializ
 vi.mock("@/contexts/AppSidebarContext", () => ({ useAppSidebar: () => ({ setMemoDetail: state.setMemoDetail }) }));
 vi.mock("@/components/MemoView", () => ({ default: ({ memo }: { memo: Memo }) => <article>{memo.content}</article> }));
 vi.mock("@/components/MemoCommentSection", () => ({ default: () => null }));
+vi.mock("@/components/MemoView/ExploreThread", () => ({ default: () => null }));
 vi.mock("@/contexts/MentionResolutionContext", () => ({
   MentionResolutionProvider: ({ children }: { children: ReactNode }) => children,
 }));

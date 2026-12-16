@@ -79,3 +79,69 @@ func TestPrivateMemoBookmarks(t *testing.T) {
 	}
 	require.Empty(t, list(b, "").Memos)
 }
+
+func TestMemoBookmarkSnapshotSurvivesPrivateEditsAndDeletion(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	ctx := context.Background()
+	author, err := ts.CreateRegularUser(ctx, "snapshot-author")
+	require.NoError(t, err)
+	reader, err := ts.CreateRegularUser(ctx, "snapshot-reader")
+	require.NoError(t, err)
+	a, b := ts.CreateUserContext(ctx, author.ID), ts.CreateUserContext(ctx, reader.ID)
+	original, err := ts.Service.CreateMemo(a, &apipb.CreateMemoRequest{Memo: &apipb.Memo{
+		Content: "published before saving", Visibility: apipb.Visibility_PUBLIC,
+	}})
+	require.NoError(t, err)
+	save := &apipb.UpdateMemoRequest{
+		Memo:       &apipb.Memo{Name: original.Name, Bookmarked: true},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"bookmarked"}},
+	}
+	_, err = ts.Service.UpdateMemo(b, save)
+	require.NoError(t, err)
+	edit := func(content string, visibility apipb.Visibility) {
+		_, err := ts.Service.UpdateMemo(a, &apipb.UpdateMemoRequest{
+			Memo:       &apipb.Memo{Name: original.Name, Content: content, Visibility: visibility},
+			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"content", "visibility"}},
+		})
+		require.NoError(t, err)
+	}
+	list := func(c context.Context, query string) []*apipb.MemoBookmarkSnapshot {
+		page, err := ts.Service.ListMemoBookmarkSnapshots(c, &apipb.ListMemoBookmarkSnapshotsRequest{Query: query})
+		require.NoError(t, err)
+		return page.Snapshots
+	}
+
+	edit("later public update", apipb.Visibility_PUBLIC)
+	live, err := ts.Service.GetMemo(b, &apipb.GetMemoRequest{Name: original.Name})
+	require.NoError(t, err)
+	require.Equal(t, "later public update", live.Content)
+	_, err = ts.Service.UpdateMemo(b, save)
+	require.NoError(t, err)
+	require.Empty(t, list(a, ""))
+
+	edit("private revision", apipb.Visibility_PRIVATE)
+	_, err = ts.Service.GetMemo(b, &apipb.GetMemoRequest{Name: original.Name})
+	require.Error(t, err)
+	require.Empty(t, list(b, "private"))
+	saved := list(b, "before saving")
+	require.Len(t, saved, 1)
+	require.Equal(t, original.Content, saved[0].Content)
+	require.False(t, saved[0].LiveOnly)
+
+	_, err = ts.Service.UpdateMemo(a, save)
+	require.NoError(t, err)
+	require.Len(t, list(a, ""), 1)
+	_, err = ts.Service.DeleteMemo(a, &apipb.DeleteMemoRequest{Name: original.Name})
+	require.NoError(t, err)
+	require.Len(t, list(b, ""), 1)
+	_, err = ts.Service.DeleteMemoBookmarkSnapshot(ctx, &apipb.DeleteMemoBookmarkSnapshotRequest{Name: original.Name})
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+	_, err = ts.Service.DeleteMemoBookmarkSnapshot(a, &apipb.DeleteMemoBookmarkSnapshotRequest{Name: original.Name})
+	require.NoError(t, err)
+	require.Empty(t, list(a, ""))
+	require.Len(t, list(b, ""), 1)
+	_, err = ts.Service.DeleteMemoBookmarkSnapshot(b, &apipb.DeleteMemoBookmarkSnapshotRequest{Name: original.Name})
+	require.NoError(t, err)
+	require.Empty(t, list(b, ""))
+}

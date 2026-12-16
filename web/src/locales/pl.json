@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Zapisana wersja",
+    "latest-version": "Najnowsza wersja",
     "like": "Lubię to",
     "unlike": "Cofnij polubienie",
     "save": "Zapisz",

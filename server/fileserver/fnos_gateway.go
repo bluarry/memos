@@ -28,12 +28,15 @@ type FnOSPhotoRegistrar interface {
 }
 
 func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
+	if err := fnos.ValidateConfiguration(); err != nil {
+		return err
+	}
 	cfg := &fnosConfiguration{gateway: true, filename: fnos.AddressPath(s.Profile.Data)}
 	raw, err := os.ReadFile(cfg.filename)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	cfg.root, err = parseFnOSAddress(string(raw), true)
+	cfg.root, err = fnos.ParseGatewayAddress(string(raw))
 	if err != nil {
 		return err
 	}
@@ -68,7 +71,7 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 					case codes.PermissionDenied:
 						code = 403
 					}
-					return &httphandler.Error{Code: code, Message: "unable to reference fnOS photo"}
+					return &httphandler.Error{Code: code, Message: "unable to reference fnOS photo", Cause: err}
 				}
 				data, err := protojson.Marshal(photo)
 				if err != nil {
@@ -82,7 +85,7 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 			}
 			resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), method, path, q, body, nil)
 			if err != nil {
-				return &httphandler.Error{Code: 503, Message: "fnOS gateway unavailable"}
+				return &httphandler.Error{Code: 503, Message: "fnOS gateway unavailable", Cause: err}
 			}
 			defer resp.Body.Close()
 			if resp.StatusCode != 200 {
@@ -126,7 +129,7 @@ func (s *FileServerService) serveFnOSObject(w http.ResponseWriter, r *http.Reque
 	}
 	resp, err := fnos.Request(r.Context(), s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), r.Method, "content", q, nil, r.Header)
 	if err != nil {
-		return gatewayError(503)
+		return &httphandler.Error{Code: 503, Message: "fnOS resource unavailable", Cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 && resp.StatusCode != 206 {

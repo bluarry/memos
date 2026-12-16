@@ -25,6 +25,16 @@ service MemoService {
     option (google.api.method_signature) = "";
   }
 
+  // Lists the current user's private copies saved at bookmark time.
+  rpc ListMemoBookmarkSnapshots(ListMemoBookmarkSnapshotsRequest) returns (ListMemoBookmarkSnapshotsResponse) {
+    option (google.api.http) = {get: "/api/memos:bookmarkSnapshots"};
+  }
+
+  // Removes the current user's saved copy, even if the original was deleted.
+  rpc DeleteMemoBookmarkSnapshot(DeleteMemoBookmarkSnapshotRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/api/{name=memos/*}/bookmarkSnapshot"};
+  }
+
   // GetMemo gets a memo. Requires read access to the memo.
   rpc GetMemo(GetMemoRequest) returns (Memo) {
     option (google.api.http) = {get: "/api/{name=memos/*}"};
@@ -305,6 +315,33 @@ message Memo {
 }
 
 // Request message for MemoService.ListMemos.
+message MemoBookmarkSnapshot {
+  // The original memo name, which may no longer be readable or exist.
+  string name = 1;
+  string content = 2;
+  string creator_name = 3;
+  google.protobuf.Timestamp create_time = 4;
+  // True for a pre-upgrade bookmark with readable source content and no saved copy.
+  bool live_only = 5;
+  repeated string tags = 6;
+  google.protobuf.Timestamp update_time = 7;
+}
+
+message ListMemoBookmarkSnapshotsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  string query = 3;
+}
+
+message ListMemoBookmarkSnapshotsResponse {
+  repeated MemoBookmarkSnapshot snapshots = 1;
+  string next_page_token = 2;
+}
+
+message DeleteMemoBookmarkSnapshotRequest {
+  string name = 1;
+}
+
 message ListMemosRequest {
   // Optional. The maximum number of memos to return. The service may return
   // fewer. Defaults to 50; values above 1000 are coerced to 1000.

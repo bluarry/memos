@@ -1,5 +1,7 @@
 {
   "feed": {
+    "saved-version": "Versiunea salvată",
+    "latest-version": "Versiunea cea mai recentă",
     "like": "Îmi place",
     "unlike": "Nu-mi mai place",
     "save": "Salvează",
