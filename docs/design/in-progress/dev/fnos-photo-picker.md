@@ -6,8 +6,8 @@ Status: In development
 
 | 要查的问题 | 阅读位置 |
 | --- | --- |
-| 当前怎样配置、选图和上传 | 下方第 1、2 节及 [Memos 网关接入说明](../../../server/fileserver/README.md#fnos-photos) |
-| 如何确认真实相册可用 | 第 3 节及[调试与验证方案](./fnos-photo-validation.md)中的 P0 至 P6 |
+| 当前怎样配置、选图和上传 | 下方第 1、2 节及 [Memos 网关接入说明](../../../../server/fileserver/README.md#fnos-photos) |
+| 如何确认真实相册可用 | 第 3 节及[调试与验证方案](../process/fnos-photo-validation.md)中的 P0 至 P6 |
 | 评论附件如何联合验收 | [发现页与飞牛附件联合验收](./explore-feed.md)中的 G1 至 G3 |
 | 后续架构、运维与放行要求 | 第 4 至 10 节保留目标设计。多存储切换、授权回调和扩展接口仍属规划 |
 
@@ -31,7 +31,7 @@ Status: In development
 
 ### 2.1 隔离环境接入顺序
 
-1. **准备配套版本。** 使用独立测试实例和空数据目录。确认 Memos 构建包含[网关路由](../../../server/fileserver/fnos_gateway.go)和 [FNOS 存储类型](../../../proto/store/attachment.proto)。单独构建 Memos Docker 镜像不会安装 FPK。旧版也有「fnOS NAS」入口，测试前须按第 6 步核对实际模式。
+1. **准备配套版本。** 使用独立测试实例和空数据目录。确认 Memos 构建包含[网关路由](../../../../server/fileserver/fnos_gateway.go)和 [FNOS 存储类型](../../../../proto/store/attachment.proto)。单独构建 Memos Docker 镜像不会安装 FPK。旧版也有「fnOS NAS」入口，测试前须按第 6 步核对实际模式。
 2. **配置应用身份。** 在隔离 fnOS 上为 FPK 准备 `TRIM_PKGETC` 下的 `server.crt`、`server.key` 和 `clients.crt`。每个业务应用使用独立的客户端身份。将 `client.crt`、`client.key`、`server-ca.crt` 所在目录只读挂载到 Memos 容器，设置 `MEMOS_FNOS_GATEWAY_TLS` 为容器内该目录路径，重启测试实例。网关模式无需给 Memos 挂载照片目录或配置 WebDAV、CLI 和 NAS 密码。
 3. **管理员在 Memos 配地址。** 打开「设置 → 存储 → fnOS NAS」，在「fnOS HTTPS URL」填写网关的 HTTPS 根地址，例如 `https://gateway.lab.example.test:18543/`。替换为与服务端证书匹配的测试地址，不附加 `/v1`。地址保存到 Memos 数据目录的 `fnos-gateway-url`。
 4. **用户在飞牛 FPK 选目录。** 在飞牛桌面打开网关，授权个人目录并选定默认上传目录。要验证照片库收录，需确认该目录已纳入隔离照片库的扫描范围。浏览其他目录或打开相册不会改变上传目录。
@@ -88,7 +88,7 @@ Memos 保存 `FNOS` 类型、基础属性和不透明对象引用。媒体处理
 
 ## 4. 多应用架构与信任边界
 
-> 第 4 至 9 节描述目标架构。0.2.0 使用单网关和一次性关联码。多存储切换、关联回调等规划功能不作为本次接入步骤。当前操作见第 2 节，测试范围见[验证方案](./fnos-photo-validation.md)。
+> 第 4 至 9 节描述目标架构。0.2.0 使用单网关和一次性关联码。多存储切换、关联回调等规划功能不作为本次接入步骤。当前操作见第 2 节，测试范围见[验证方案](../process/fnos-photo-validation.md)。
 
 **运行方式。** 将网关编译为与目标机架构匹配的 Linux 可执行文件，通过 FPK 安装。首版采用单进程和独立数据目录。网关直接调用飞牛授权的服务或读取允许的本机文件，不依赖独立 Docker 容器或 WebDAV。
 
@@ -123,7 +123,7 @@ flowchart LR
 | 用户 → 网关授权页 | 系统确认当前飞牛用户，按 fnOS 要求将所需访问权限授予照片网关 | 网关维护飞牛来源和用户关联，所有可信客户端复用该用户已授予网关的权限 |
 | 网关 → 飞牛 | 飞牛决定可用的相册、成员、可读内容及写权限。网关可进一步收窄 | 飞牛授权材料仅保存在网关的受控密钥存储。应用进程的文件访问受系统 ACL 约束 |
 
-**现有代码差距。** 当前 [文件服务](../../../server/fileserver/fnos_config.go) 通过 Memos 身份校验后，允许指定用户或默认管理员使用实例配置的来源。这能限制谁可以进入已有的文件夹模式，无法证明某个用户获准读取自己的飞牛相册。新相册模式使用独立绑定。升级时保留旧目录设置，禁止将已有实例级访问自动扩展成个人授权。
+**现有代码差距。** 当前 [文件服务](../../../../server/fileserver/fnos_config.go) 通过 Memos 身份校验后，允许指定用户或默认管理员使用实例配置的来源。这能限制谁可以进入已有的文件夹模式，无法证明某个用户获准读取自己的飞牛相册。新相册模式使用独立绑定。升级时保留旧目录设置，禁止将已有实例级访问自动扩展成个人授权。
 
 应用 API 使用双向 TLS，管理和确认页面走 fnOS 统一网关。仅在来自受信任的应用专用 Socket 的请求中使用 fnOS 转发的 UID。应用 API 使用已绑定的用户身份，忽略调用方自报的 UID。若需要读取本机文件，先确认应用具有对应路径访问权，再按用户 UID 调用 `trim.file.checkUserACL`。飞牛要求授予目录或文件权限时，在文件来源配置阶段完成。该操作不会产生或替代照片服务的相册成员权限。[文件权限检查](https://developer.fnnas.com/api/authorization/file-acl/)
 
@@ -239,7 +239,7 @@ sequenceDiagram
 - Memos 对外保留 `/file/attachments/{uid}` 地址。先检查笔记或未关联附件访问规则，随后网关用实际查看者的身份解析对象并检查飞牛权限。浏览器只看到 Memos 附件地址。原图、缩略图、视频 Range 请求与导出都执行相同检查。
 - Memos 采用有界内存流转发，禁止附件、上传分片、派生预览和动图片段写进 Memos 数据目录、数据库文件内容列、对象存储或反向代理磁盘缓存。浏览器对该来源使用 `private, no-store`，并让服务工作线程跳过持久图片缓存，避免撤权后仍提供旧图。
 - 网关或照片卷暂不可用而 Memos 仍在线时，显示笔记正文和「附件暂不可用」占位，保留引用并允许重试。整台 NAS 停机时，同机部署的 Memos 也可能不可用。已缓存的正文按原离线策略展示。
-- 离线草稿可记录已取得的附件 UID 和顺序。新文件等待联网后上传，草稿需显示待处理状态，禁止把文件字节作为飞牛附件交给 Memos 本地上传队列。浏览器关闭后若未完成接收且无法续传，提示重新选取本地文件。纯文本笔记保持原离线流程。[离线设计](../offline-mode.md)
+- 离线草稿可记录已取得的附件 UID 和顺序。新文件等待联网后上传，草稿需显示待处理状态，禁止把文件字节作为飞牛附件交给 Memos 本地上传队列。浏览器关闭后若未完成接收且无法续传，提示重新选取本地文件。纯文本笔记保持原离线流程。[离线设计](../../offline-mode.md)
 
 ## 7. 新上传、删除和故障恢复
 
@@ -269,7 +269,7 @@ sequenceDiagram
 
 ## 8. 服务契约和代码边界
 
-**0.2.0 当前路由。** 浏览器调用 Memos 的 `/file/fnos/*`。例如，账号关联使用 `POST /file/fnos/bindings`，解除关联使用 `DELETE /file/fnos/bindings/current`。Memos 校验登录身份，通过双向 TLS 调用网关的 `/v1/*`。详见[已注册路由](../../../server/fileserver/fnos_gateway.go)、[网关客户端](../../../provider/fnos/client.go)和[接口核对表](../../../server/fileserver/README.md#check-the-connection-and-the-source)。
+**0.2.0 当前路由。** 浏览器调用 Memos 的 `/file/fnos/*`。例如，账号关联使用 `POST /file/fnos/bindings`，解除关联使用 `DELETE /file/fnos/bindings/current`。Memos 校验登录身份，通过双向 TLS 调用网关的 `/v1/*`。详见[已注册路由](../../../../server/fileserver/fnos_gateway.go)、[网关客户端](../../../../provider/fnos/client.go)和[接口核对表](../../../../server/fileserver/README.md#check-the-connection-and-the-source)。
 
 **后续目标契约。** 下表供接口设计评审使用。其他应用可以使用自己的路由和 UI。浏览器不能直接指定另一个用户的身份引用。接口不要求调用方理解任何 Memos 表、笔记 ID 或飞牛卷路径。
 
@@ -315,12 +315,12 @@ sequenceDiagram
 
 | 代码区域 | 拟议调整 |
 | --- | --- |
-| [存储配置](../../../proto/store/instance_setting.proto)、[附件类型](../../../proto/store/attachment.proto) 与 [存储设置](../../../web/src/components/Settings/StorageSection.tsx)、[飞牛设置](../../../web/src/components/Settings/FnOSSection.tsx) | 存储设置新增 `STORAGE_TYPE_FNOS` 和目录选择，飞牛设置负责连接与身份关联。存储实例保存连接和目录引用，附件类型新增 `FNOS`，在 `AttachmentPayload` 的专用分支保存 `storageId`、`objectRef`、来源和版本，`Reference` 留空。更新对应 API 定义，用 Buf 重新生成代码 |
-| [选择器](../../../web/src/components/MemoEditor/edit/Toolbar/FnOSPhotoDialog.tsx)、[查询钩子](../../../web/src/hooks/useFnOSPhotos.ts) 和 [插入菜单](../../../web/src/components/MemoEditor/edit/Toolbar/InsertMenu.tsx) | 选择已有图片时直接登记引用，按顺序加入草稿。移除这条路径中下载文件再调用 `addFiles` 的步骤。按用户、连接版本、相册和页隔离查询 |
-| [编辑器保存](../../../web/src/components/MemoEditor/edit/services/memoService.ts) 与 [服务工作线程](../../../web/src/sw/sw.ts) | 飞牛附件在持久队列中只留 UID 和状态。取流、预览和离线回放均跳过飞牛文件的持久缓存 |
-| [附件服务](../../../server/api/attachment_service.go)、[分片上传](../../../server/api/attachment_upload.go) 与 [存储分派](../../../server/api/attachment_service_storage.go) | `CreateAttachment` 和 `UploadAttachment` 均先解析目标。飞牛分支在创建本机临时文件之前转发至网关。沿用类型、配额和归属检查，禁用数据库内容写入和本地回退 |
-| [文件服务](../../../server/fileserver/fileserver.go) 与 [导出](../../../server/api/user_service_memo_export.go) | 按附件类型走受控流式读取，禁止按 `EXTERNAL` 暴露地址并重定向。显式导出附件时流式写入用户下载包，列明未能读取的项目 |
-| [替换附件](../../../server/api/attachment_service_replace.go) 与 [删除附件](../../../store/attachment.go) | 飞牛引用独立处理，避免套用 `LOCAL` 的文件删除逻辑。替换时更新元数据，清理时只删记录 |
+| [存储配置](../../../../proto/store/instance_setting.proto)、[附件类型](../../../../proto/store/attachment.proto) 与 [存储设置](../../../../web/src/components/Settings/StorageSection.tsx)、[飞牛设置](../../../../web/src/components/Settings/FnOSSection.tsx) | 存储设置新增 `STORAGE_TYPE_FNOS` 和目录选择，飞牛设置负责连接与身份关联。存储实例保存连接和目录引用，附件类型新增 `FNOS`，在 `AttachmentPayload` 的专用分支保存 `storageId`、`objectRef`、来源和版本，`Reference` 留空。更新对应 API 定义，用 Buf 重新生成代码 |
+| [选择器](../../../../web/src/components/MemoEditor/edit/Toolbar/FnOSPhotoDialog.tsx)、[查询钩子](../../../../web/src/hooks/useFnOSPhotos.ts) 和 [插入菜单](../../../../web/src/components/MemoEditor/edit/Toolbar/InsertMenu.tsx) | 选择已有图片时直接登记引用，按顺序加入草稿。移除这条路径中下载文件再调用 `addFiles` 的步骤。按用户、连接版本、相册和页隔离查询 |
+| [编辑器保存](../../../../web/src/components/MemoEditor/edit/services/memoService.ts) 与 [服务工作线程](../../../../web/src/sw/sw.ts) | 飞牛附件在持久队列中只留 UID 和状态。取流、预览和离线回放均跳过飞牛文件的持久缓存 |
+| [附件服务](../../../../server/api/attachment_service.go)、[分片上传](../../../../server/api/attachment_upload.go) 与 [存储分派](../../../../server/api/attachment_service_storage.go) | `CreateAttachment` 和 `UploadAttachment` 均先解析目标。飞牛分支在创建本机临时文件之前转发至网关。沿用类型、配额和归属检查，禁用数据库内容写入和本地回退 |
+| [文件服务](../../../../server/fileserver/fileserver.go) 与 [导出](../../../../server/api/user_service_memo_export.go) | 按附件类型走受控流式读取，禁止按 `EXTERNAL` 暴露地址并重定向。显式导出附件时流式写入用户下载包，列明未能读取的项目 |
+| [替换附件](../../../../server/api/attachment_service_replace.go) 与 [删除附件](../../../../store/attachment.go) | 飞牛引用独立处理，避免套用 `LOCAL` 的文件删除逻辑。替换时更新元数据，清理时只删记录 |
 | `core`、`provider` 与 `store` | 业务层负责账号关联与使用资格，提供方封装网关接口。需要改表时同步 SQLite、MySQL、PostgreSQL 迁移及最新建库脚本，验证 MariaDB 兼容性。旧目录模式单独保留 |
 
 ## 9. 容量、运维和发布
@@ -357,7 +357,7 @@ sequenceDiagram
 
 ## 10. 验收与放行条件
 
-下表列出上线前需要满足的目标。当前各项执行状态见[验证方案第 1 节](./fnos-photo-validation.md)和[发现页联合验收清单](./explore-feed.md#联合验收清单)。
+下表列出上线前需要满足的目标。当前各项执行状态见[验证方案第 1 节](../process/fnos-photo-validation.md)和[发现页联合验收清单](./explore-feed.md#联合验收清单)。
 
 | 用例 | 通过要求 | 验证环境 |
 | --- | --- | --- |

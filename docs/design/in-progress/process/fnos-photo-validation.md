@@ -2,7 +2,7 @@
 
 **2026-12-16 · FnosPhotoGateway 0.2.1（含 HTTP 模式与并发/路径修复），待隔离机实机验收；真实相册授权仍阻塞。** 需要在隔离机上证明普通用户授权网关后能读取自己的真实相册，撤权后立即失去访问能力。目录选图和模拟相册测试无法证明这一点。
 
-本轮使用 FnosPhotoGateway 0.2.1 和带 `FNOS` 存储支持的 Memos。先核对[联调结果与后续改造计划](./fnos-validation-followup.md)、[联合验证手册](./acceptance-explore-fnos.md)、[接入步骤](./fnos-photo-picker.md#21-隔离环境接入顺序)和[网关模式](../../../server/fileserver/README.md#fnos-photos)。下列 12 月 12 日联调包和 L2 快照保留为 0.2.0 历史基线，当前 0.2.1 以两个仓库当前源码及新包为准。[发现页与飞牛附件联合验收](./explore-feed.md#联合验收清单)须使用同时包含网关接入和收藏迁移的 Memos 构建。
+本轮使用 FnosPhotoGateway 0.2.1 和带 `FNOS` 存储支持的 Memos。先核对[联调结果与后续改造计划](../dev/fnos-validation-followup.md)、[联合验证手册](./acceptance-explore-fnos.md)、[接入步骤](../dev/fnos-photo-picker.md#21-隔离环境接入顺序)和[网关模式](../../../../server/fileserver/README.md#fnos-photos)。下列 12 月 12 日联调包和 L2 快照保留为 0.2.0 历史基线，当前 0.2.1 以两个仓库当前源码及新包为准。[发现页与飞牛附件联合验收](../dev/explore-feed.md#联合验收清单)须使用同时包含网关接入和收藏迁移的 Memos 构建。
 
 ## 1. 执行顺序和停止条件
 
