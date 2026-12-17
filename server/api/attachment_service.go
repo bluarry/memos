@@ -20,7 +20,6 @@ import (
 	"github.com/usememos/memos/internal/ratelimit"
 	apipb "github.com/usememos/memos/proto/gen/api"
 	storepb "github.com/usememos/memos/proto/gen/store"
-	"github.com/usememos/memos/provider/fnos"
 	"github.com/usememos/memos/store"
 )
 
@@ -89,9 +88,6 @@ func (s *APIService) prepareAttachment(ctx context.Context, request *apipb.Creat
 	}
 	if !validateFilename(request.Attachment.Filename) {
 		return nil, status.Errorf(codes.InvalidArgument, "filename contains invalid characters or format")
-	}
-	if fnos.Enabled() && len(request.Attachment.Filename) > fnos.MaxFilenameBytes {
-		return nil, status.Errorf(codes.InvalidArgument, "filename exceeds fnOS gateway limit (%d bytes)", fnos.MaxFilenameBytes)
 	}
 	normalizedMimeType := request.Attachment.Type
 	if normalizedMimeType == "" {
@@ -254,7 +250,7 @@ func (s *APIService) processAndStoreContent(ctx context.Context, create *store.A
 	if _, err := content.Seek(0, io.SeekStart); err != nil {
 		return status.Errorf(codes.Internal, "failed to rewind attachment content: %v", err)
 	}
-	if fnos.Enabled() {
+	if fnosStorage(instanceStorageSetting) {
 		return s.saveFnOS(ctx, create, content)
 	}
 	if err := saveAttachmentContent(ctx, s.Profile, s.Store, create, instanceStorageSetting, content); err != nil {

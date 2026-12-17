@@ -7,7 +7,8 @@
 | 特性 / 文档 | 当前状态 | 说明 |
 | --- | --- | --- |
 | [发现页与评论收藏](./explore-feed.md) | 验收通过 | 发现页动态流、点赞、带附件评论与收藏快照已通过本轮验收 |
+| [飞牛相册索引读取与图片直连](./fnos-album-index.md) | 已实现并实机验证 | 网关 0.3.0 只读相册应用索引库，提供相册/全库索引、原图流与签名直链；相册阻塞解除 |
 | [飞牛联调结果与后续改造计划](./fnos-validation-followup.md) | 验证完毕，待按反馈重构 | 汇总飞牛基础链条实机验证结果、暴露的 4 项问题及下一阶段改造计划 |
-| [飞牛文件目录与相册接入设计](./fnos-photo-picker.md) | In development | 网关与 Memos 接入架构设计（相册授权受限，目录索引方案见后续计划） |
-| [飞牛相册网关与 Memos 调试及验证方案](./fnos-photo-validation.md) | 基础链条已验，相册阻塞 | 隔离机安装、HTTP/mTLS 模式与各项回归核对清单 |
+| [飞牛文件目录与相册接入设计](./fnos-photo-picker.md) | In development | 网关与 Memos 接入架构设计（相册部分见索引方案） |
+| [飞牛相册网关与 Memos 调试及验证方案](./fnos-photo-validation.md) | 基础链条已验，相册读链已通 | 隔离机安装、HTTP/mTLS 模式与各项回归核对清单 |
 | [发现页与飞牛 NAS 联合验证手册](./acceptance-explore-fnos.md) | 执行手册 | 本机 SQLite + 隔离飞牛联调的实操步骤与用例记录表 |

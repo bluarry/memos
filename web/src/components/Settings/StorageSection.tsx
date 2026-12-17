@@ -1,12 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { Badge, Button, Checkbox, Field, Fieldset, Input, Radio, RadioGroup } from "@usememos/ui";
 import { isEqual } from "lodash-es";
-import { CloudIcon, DatabaseIcon, FolderIcon, LucideIcon } from "lucide-react";
+import { CloudIcon, DatabaseIcon, FolderIcon, HardDriveIcon, LucideIcon } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useInstance } from "@/contexts/InstanceContext";
 import { isFieldManaged, useManagedResource } from "@/hooks/useConfigurationQueries";
-import { useFnOSConfiguration } from "@/hooks/useFnOSPhotos";
 import {
   InstanceSetting_Key,
   InstanceSetting_Storage,
@@ -32,11 +31,29 @@ const DEFAULT_FILEPATH_TEMPLATE = "assets/{timestamp}_{uuid}_{filename}";
 type StorageTypeOption = {
   storageType: InstanceSetting_StorageType;
   id: string;
-  titleKey: "setting.storage.type-database" | "setting.storage.type-local" | "setting.storage.type-s3";
-  descriptionKey: "setting.storage.database-description" | "setting.storage.local-description" | "setting.storage.s3-description";
+  titleKey:
+    | "setting.storage.type-database"
+    | "setting.storage.type-local"
+    | "setting.storage.type-s3"
+    | "setting.storage.type-fnos";
+  descriptionKey:
+    | "setting.storage.database-description"
+    | "setting.storage.local-description"
+    | "setting.storage.s3-description"
+    | "setting.storage.fnos-description";
   noteKeys: readonly [
-    "setting.storage.database-note-backup" | "setting.storage.local-note-path" | "setting.storage.s3-note-scale",
-    "setting.storage.database-note-size" | "setting.storage.local-note-backup" | "setting.storage.s3-note-config",
+    (
+      | "setting.storage.database-note-backup"
+      | "setting.storage.local-note-path"
+      | "setting.storage.s3-note-scale"
+      | "setting.storage.fnos-note-source"
+    ),
+    (
+      | "setting.storage.database-note-size"
+      | "setting.storage.local-note-backup"
+      | "setting.storage.s3-note-config"
+      | "setting.storage.fnos-note-pairing"
+    ),
   ];
   icon: LucideIcon;
   badges?: readonly ("setting.storage.badge-default" | "setting.storage.badge-recommended")[];
@@ -67,6 +84,14 @@ const storageTypeOptions: StorageTypeOption[] = [
     descriptionKey: "setting.storage.s3-description",
     noteKeys: ["setting.storage.s3-note-scale", "setting.storage.s3-note-config"],
     icon: CloudIcon,
+  },
+  {
+    storageType: InstanceSetting_StorageType.FNOS,
+    id: "storage-type-fnos",
+    titleKey: "setting.storage.type-fnos",
+    descriptionKey: "setting.storage.fnos-description",
+    noteKeys: ["setting.storage.fnos-note-source", "setting.storage.fnos-note-pairing"],
+    icon: HardDriveIcon,
   },
 ];
 
@@ -119,6 +144,11 @@ const hasReusableS3Credential = (
 };
 
 const createStorage = (storageType: InstanceSetting_StorageType): InstanceSetting_Storage => {
+  if (storageType === InstanceSetting_StorageType.FNOS) {
+    // One gateway serves the instance, so its identity is fixed and it needs
+    // no per-instance configuration beyond the saved gateway address.
+    return create(InstanceSetting_StorageSchema, { id: "fnos", name: "fnOS NAS", type: storageType, config: { case: undefined } });
+  }
   const storageTypeName = InstanceSetting_StorageType[storageType];
   const id = storageType === InstanceSetting_StorageType.S3 ? `s3-${uuidv4()}` : storageTypeName.toLowerCase();
   return create(InstanceSetting_StorageSchema, {
@@ -267,13 +297,7 @@ const StorageSection = () => {
     });
   };
 
-  const { config } = useFnOSConfiguration();
-  if (config.data?.source === "gateway")
-    return (
-      <SettingSection title={t("setting.storage.label")}>
-        <FnOSSection />
-      </SettingSection>
-    );
+  const fnosSelected = selectedStorageType === InstanceSetting_StorageType.FNOS;
   return (
     <SettingSection title={t("setting.storage.label")}>
       <SettingGroup
@@ -338,7 +362,7 @@ const StorageSection = () => {
           </ul>
         </div>
 
-        {selectedStorageType !== InstanceSetting_StorageType.DATABASE && (
+        {selectedStorageType !== InstanceSetting_StorageType.DATABASE && !fnosSelected && (
           <SettingList>
             <SettingListItem
               label={t("setting.storage.filepath-template")}
@@ -446,7 +470,7 @@ const StorageSection = () => {
           {t("common.save")}
         </Button>
       </div>
-      <FnOSSection />
+      {fnosSelected && <FnOSSection />}
     </SettingSection>
   );
 };

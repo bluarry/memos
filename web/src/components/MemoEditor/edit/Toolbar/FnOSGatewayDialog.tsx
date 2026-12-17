@@ -1,15 +1,17 @@
-import { Button, Dialog, Field, Input, Spinner } from "@usememos/ui";
+import { Button, Dialog, Spinner } from "@usememos/ui";
 import { CheckIcon, FolderIcon, ImageOffIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  fnosUploadId,
   type GatewayItem,
   type PhotoScope,
+  referenceFnOSAttachmentDirect,
+  referenceFnOSDirect,
   referenceFnOSPhoto,
   useFnOSGateway,
   useFnOSPreview,
 } from "@/hooks/useFnOSGateway";
 import { useReachability } from "@/hooks/useReachability";
+import { newResourceId } from "@/lib/offline/ids";
 import { showErrorToast } from "@/lib/toast";
 import type { Attachment } from "@/types/proto/api/attachment_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -40,61 +42,104 @@ function Preview({ dir, item }: { dir: string; item: GatewayItem }) {
   return <img alt={item.name} ref={image} className="aspect-square w-full object-cover" />;
 }
 
-export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (items: Attachment[]) => void }) {
+/**
+ * Pure picker for the fnOS gateway: choose existing images from albums, the
+ * shared list or authorized folders, then insert them either as attachments or
+ * as external links that keep the picture on fnOS. Uploads no longer happen
+ * here — the normal attachment upload follows the instance's default storage.
+ */
+export function FnOSGatewayDialog({
+  onClose,
+  onAdd,
+  onInsertLinks,
+}: {
+  onClose: () => void;
+  onAdd: (items: Attachment[]) => void;
+  onInsertLinks: (links: { name: string; url: string }[]) => void;
+}) {
   const t = useTranslate();
-  const labels = { mine: t("fnos.mine"), shared: t("fnos.shared"), directories: t("fnos.directories") };
+  const labels = {
+    mine: t("fnos.mine"),
+    shared: t("fnos.shared"),
+    directories: t("fnos.directories"),
+  };
   const online = useReachability() === "online";
   const [folder, setFolder] = useState<GatewayItem>();
   const [pages, setPages] = useState([0]);
   const [chosen, setChosen] = useState<GatewayItem[]>([]);
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"attachments" | "links">("attachments");
   const [busy, setBusy] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const uploadInput = useRef<HTMLInputElement>(null);
   const [selectedScope, setScope] = useState<PhotoScope>();
-  const { capabilities, bind, folders, photos, scope, configured, status, track, subject } = useFnOSGateway(
-    folder?.ref ?? "",
-    pages.at(-1) ?? 0,
-    selectedScope,
-  );
+  const { capabilities, folders, photos, scope, configured } = useFnOSGateway(folder?.ref ?? "", pages.at(-1) ?? 0, selectedScope);
   const bound = capabilities.data?.bound;
-  const pending = busy || bind.isPending;
+  const pending = busy || uploading;
+  const canLink = capabilities.data?.direct === true;
   const error = () => showErrorToast(`fnOS · ${t("common.error-occurred")}`);
   const reset = () => {
     setFolder(undefined);
     setPages([0]);
     setChosen([]);
   };
-  const select = async () => {
+  const confirm = async () => {
     if (!folder) return;
     setBusy(true);
-    const added: Attachment[] = [];
     const failed: GatewayItem[] = [];
-    for (const item of chosen) {
-      try {
-        added.push(await referenceFnOSPhoto(folder.ref, item));
-      } catch {
-        failed.push(item);
-      }
-    }
-    if (added.length) onAdd(added);
-    setBusy(false);
-    setChosen(failed);
-    if (failed.length) error();
-    else onClose();
-  };
-  const upload = async (local: File) => {
-    setBusy(true);
     try {
-      const op = await fnosUploadId(subject, local);
-      const attachment = await uploadService.uploadFile({ file: local, attachmentId: op.id, previewUrl: "" });
-      op.done();
-      onAdd([attachment]);
-      if (configured) track({ key: op.id, album: folder?.add ? folder.ref : undefined });
-      else onClose();
-    } catch {
-      error();
+      if (mode === "links") {
+        const links: { name: string; url: string }[] = [];
+        for (const item of chosen) {
+          try {
+            const link = await referenceFnOSDirect(folder.ref, item);
+            links.push({ name: item.name, url: link.url });
+          } catch {
+            failed.push(item);
+          }
+        }
+        if (links.length) onInsertLinks(links);
+      } else {
+        const added: Attachment[] = [];
+        for (const item of chosen) {
+          try {
+            added.push(await referenceFnOSPhoto(folder.ref, item));
+          } catch {
+            failed.push(item);
+          }
+        }
+        if (added.length) onAdd(added);
+      }
     } finally {
       setBusy(false);
+      setChosen(failed);
+      if (failed.length) error();
+      else onClose();
+    }
+  };
+  // Uploading from the device keeps the same outcome as picking an indexed
+  // photo: the file lands in the gateway upload folder and the memo embeds the
+  // gateway's own link. Once the photos app indexes the file, that link follows
+  // the indexed source instead of the raw path.
+  const uploadAndLink = async (files: File[]) => {
+    if (!files.length) return;
+    setUploading(true);
+    const links: { name: string; url: string }[] = [];
+    let failed = 0;
+    try {
+      for (const file of files) {
+        try {
+          const attachment = await uploadService.uploadFile({ file, attachmentId: newResourceId(), previewUrl: "" });
+          const link = await referenceFnOSAttachmentDirect(attachment.name);
+          links.push({ name: file.name, url: link.url });
+        } catch {
+          failed += 1;
+        }
+      }
+      if (links.length) onInsertLinks(links);
+      if (failed) error();
+      else onClose();
+    } finally {
+      setUploading(false);
     }
   };
   const listing = folder ? photos : folders;
@@ -110,21 +155,14 @@ export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onA
           </Button>
         )}
         {bound === false && (
-          <form
-            className="grid gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              bind.mutate(code.trim(), { onSuccess: () => setCode(""), onError: error });
-            }}
-          >
-            <Field.Root>
-              <Field.Label>{t("fnos.pair")}</Field.Label>
-              <Input autoComplete="off" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} />
-            </Field.Root>
-            <Button type="submit" disabled={!online || pending || code.trim().length !== 16}>
-              {t("common.link")}
-            </Button>
-          </form>
+          <div className="grid gap-3">
+            <p className="mu-body">{t("fnos.settings-hint")}</p>
+            <div className="flex justify-end">
+              <Button variant="neutral" onClick={onClose}>
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
         )}
         {bound && (
           <>
@@ -151,60 +189,19 @@ export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onA
                   ‹ {folder.name}
                 </Button>
               ) : (
-                <Button variant="neutral" disabled={pending} onClick={() => bind.mutate("", { onSuccess: reset, onError: error })}>
-                  {t("common.unlink")}
-                </Button>
+                <span className="mu-caption text-mu-text-secondary">{capabilities.data?.writable ? t("fnos.writable-ready") : t("fnos.writable-missing")}</span>
               )}
-              <Button
-                variant="neutral"
-                disabled={!online || pending || !capabilities.data?.writable}
-                icon={<UploadIcon />}
-                onClick={() => file.current?.click()}
-              >
-                {t("fnos.upload")}
-                {folder?.add && ` → ${folder.name}`}
-              </Button>
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                ref={file}
-                onChange={(e) => {
-                  const local = e.target.files?.[0];
-                  e.target.value = "";
-                  if (local) void upload(local);
-                }}
-              />
             </div>
-            {configured && (status.data || status.isError || status.isLoading) && (
-              <div className="flex items-center gap-2" role="status">
-                <span className="mu-caption">
-                  {status.isError || status.data?.album === "unknown"
-                    ? t("fnos.unknown")
-                    : status.data?.album === "confirmed"
-                      ? t("fnos.confirmed")
-                      : status.data?.catalog === "indexed" && status.data.album === "none"
-                        ? t("fnos.indexed")
-                        : t("fnos.waiting")}
-                </span>
-                <Button variant="neutral" disabled={status.isFetching} onClick={() => status.refetch()}>
-                  {t("common.retry")}
-                </Button>
-                <Button variant="neutral" onClick={() => track()}>
-                  {t("common.close")}
-                </Button>
-              </div>
-            )}
             {listing.isLoading && <Spinner label={t("editor.blocks.loading")} />}
             {listing.isError && (
-              <p role="alert" className="mu-body">
-                {t("fnos.unavailable")}
-              </p>
-            )}
-            {listing.isError && (
-              <Button variant="neutral" onClick={() => listing.refetch()}>
-                {t("common.retry")}
-              </Button>
+              <>
+                <p role="alert" className="mu-body">
+                  {t("fnos.unavailable")}
+                </p>
+                <Button variant="neutral" onClick={() => listing.refetch()}>
+                  {t("common.retry")}
+                </Button>
+              </>
             )}
             <div className="my-2 max-h-[45vh] overflow-y-auto">
               {!folder ? (
@@ -253,6 +250,41 @@ export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onA
               {listing.data?.items.length === 0 && <p className="mu-body text-mu-text-secondary">{t("message.no-data")}</p>}
             </div>
             <Dialog.Footer>
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  variant={mode === "attachments" ? "primary" : "neutral"}
+                  disabled={pending}
+                  onClick={() => setMode("attachments")}
+                >
+                  {t("fnos.mode-attachments")}
+                </Button>
+                <Button
+                  variant={mode === "links" ? "primary" : "neutral"}
+                  disabled={pending || !canLink}
+                  onClick={() => setMode("links")}
+                >
+                  {t("fnos.mode-links")}
+                </Button>
+                {mode === "links" && (
+                  <>
+                    <Button variant="neutral" disabled={pending} icon={<UploadIcon />} onClick={() => uploadInput.current?.click()}>
+                      {t("fnos.upload-link")}
+                    </Button>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      ref={uploadInput}
+                      onChange={(event) => {
+                        const files = Array.from(event.target.files ?? []);
+                        event.target.value = "";
+                        void uploadAndLink(files);
+                      }}
+                    />
+                  </>
+                )}
+              </div>
               {(folder || pages.length > 1 || !!listing.data?.next) && (
                 <>
                   <Button variant="neutral" disabled={pending || pages.length <= 1} onClick={() => setPages(pages.slice(0, -1))}>
@@ -266,7 +298,7 @@ export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onA
                     {t("common.next")}
                   </Button>
                   {folder && (
-                    <Button variant="primary" disabled={pending || !online || !chosen.length} onClick={select}>
+                    <Button variant="primary" disabled={pending || !online || !chosen.length} onClick={confirm}>
                       {t("common.add")} ({chosen.length})
                     </Button>
                   )}
@@ -274,6 +306,7 @@ export function FnOSGatewayDialog({ onClose, onAdd }: { onClose: () => void; onA
               )}
               {busy && <Spinner label={t("editor.blocks.loading")} />}
             </Dialog.Footer>
+            {mode === "links" && <p className="mu-caption text-mu-text-secondary">{t("fnos.link-hint")}</p>}
           </>
         )}
       </Dialog.Popup>

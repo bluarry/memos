@@ -94,6 +94,8 @@ enum StorageType {
   STORAGE_TYPE_LOCAL = 2;
   // S3 stores attachment content in an S3-compatible object store.
   STORAGE_TYPE_S3 = 3;
+  // FNOS stores attachment metadata only; the bytes live in the fnOS gateway.
+  STORAGE_TYPE_FNOS = 4;
 }
 
 // Storage is a configured attachment storage instance.

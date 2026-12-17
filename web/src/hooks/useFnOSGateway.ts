@@ -1,7 +1,5 @@
 import { fromJson } from "@bufbuild/protobuf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { newResourceId } from "@/lib/offline/ids";
 import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";
 import useCurrentUser from "./useCurrentUser";
 import { fnosFetch } from "./useFnOSPhotos";
@@ -14,18 +12,19 @@ export interface GatewayItem {
   add?: boolean;
   supported?: boolean;
 }
+export interface FnOSCapabilities {
+  bound: boolean;
+  writable: boolean;
+  albums?: "configured" | "unavailable";
+  albumsSource?: "index" | "delegated" | "";
+  library?: boolean;
+  direct?: boolean;
+  durableDirect?: boolean;
+  resume?: boolean;
+}
 interface Page {
   items: GatewayItem[];
   next: number;
-}
-interface Receipt {
-  key: string;
-  album?: string;
-}
-interface Status {
-  storage: string;
-  catalog: "pending" | "indexed";
-  album: "pending" | "none" | "confirmed" | "unknown";
 }
 
 async function request(path: string, init?: RequestInit) {
@@ -37,79 +36,66 @@ async function request(path: string, init?: RequestInit) {
 const photoParams = (dir: string, item: GatewayItem) =>
   new URLSearchParams({ [item.variant ? "album" : "dir"]: dir, name: item.name, ref: item.ref });
 
-function remembered(key: string) {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function remember(key: string, value?: string) {
-  try {
-    if (value) sessionStorage.setItem(key, value);
-    else sessionStorage.removeItem(key);
-  } catch {
-    /* Storage can be disabled. */
-  }
-}
-function receipt(key: string): Receipt | undefined {
-  try {
-    const value = JSON.parse(remembered(key) ?? "null");
-    if (value && typeof value.key === "string" && (!value.album || typeof value.album === "string")) return value;
-  } catch {
-    /* Discard an incomplete receipt. */
-  }
-  return undefined;
-}
-
-// Retain only the operation ID. A different file must never inherit a partially uploaded prefix.
-export async function fnosUploadId(user: string, file: File) {
-  let fingerprint: string | undefined;
-  if (globalThis.crypto?.subtle && file.size <= 64 * 1024 * 1024) {
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-    fingerprint = Array.from(digest, (x) => x.toString(16).padStart(2, "0")).join("");
-  }
-  if (!fingerprint) return { id: newResourceId(), done: () => undefined };
-  const key = `fnos:upload:${user}:${fingerprint}:${encodeURIComponent(file.name)}`;
-  const id = remembered(key) ?? newResourceId();
-  remember(key, id);
-  return { id, done: () => remember(key) };
-}
-
-export function useFnOSGateway(directory: string, offset: number, selectedScope?: PhotoScope) {
+// Capabilities belong to the signed-in user: bound/writable describe that
+// user's fnOS account, not the instance.
+export function useFnOSCapabilities(enabled = true) {
   const user = useCurrentUser();
-  const client = useQueryClient();
-  const key = ["fnos", user?.name, "gateway"];
-  const common = { gcTime: 0, retry: false };
-  const capabilities = useQuery({
-    ...common,
-    queryKey: [...key, "capabilities"],
-    queryFn: async ({ signal }): Promise<{ bound: boolean; writable: boolean; albums?: string }> =>
-      (await request("capabilities", { signal })).json(),
+  return useQuery({
+    queryKey: ["fnos", user?.name, "capabilities"],
+    enabled: enabled && Boolean(user?.name),
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }): Promise<FnOSCapabilities> => (await request("capabilities", { signal })).json(),
   });
-  const configured = capabilities.data?.albums === "configured";
-  const scope = selectedScope ?? (configured ? "mine" : "directories");
-  const enabled = !!capabilities.data?.bound;
-  const receiptKey = `fnos:receipt:${user?.name}`;
-  const [last, setLast] = useState(() => receipt(receiptKey));
-  const track = (job?: Receipt) => {
-    setLast(job);
-    remember(receiptKey, job ? JSON.stringify(job) : undefined);
+}
+
+// Linking is per account and happens in Settings; the picker only reads it.
+export function useFnOSBinding() {
+  const client = useQueryClient();
+  const refresh = async () => {
+    await client.invalidateQueries({ queryKey: ["fnos"] });
   };
   const bind = useMutation({
     networkMode: "always",
     mutationFn: async (code: string) => {
-      await request(
-        code ? "bindings" : "bindings/current",
-        code ? { method: "POST", body: JSON.stringify({ code }) } : { method: "DELETE" },
-      );
+      await request("bindings", { method: "POST", body: JSON.stringify({ code }) });
     },
-    onSuccess: async () => {
-      track();
-      client.removeQueries({ queryKey: key, type: "inactive" });
-      await client.invalidateQueries({ queryKey: key });
-    },
+    onSuccess: refresh,
   });
+  const unbind = useMutation({
+    networkMode: "always",
+    mutationFn: async () => {
+      await request("bindings/current", { method: "DELETE" });
+    },
+    onSuccess: refresh,
+  });
+  return { bind, unbind };
+}
+
+// A direct link keeps the picture on fnOS: the memo stores the URL and the
+// gateway serves the bytes under its own signature. Durable links carry no
+// expiry so a saved memo keeps showing the image.
+export async function referenceFnOSDirect(dir: string, item: GatewayItem) {
+  const query = new URLSearchParams({ [item.variant ? "album" : "dir"]: dir, name: item.name, ref: item.ref });
+  const response = await request("direct?" + query, { method: "POST", body: JSON.stringify({ ref: item.ref, durable: true }) });
+  return (await response.json()) as { url: string; expiresAt: number };
+}
+
+// The same link for a file this user just uploaded: the gateway serves the
+// stored file until the photos index picks it up, then follows the index.
+export async function referenceFnOSAttachmentDirect(attachment: string) {
+  const response = await request("direct", { method: "POST", body: JSON.stringify({ attachment, durable: true }) });
+  return (await response.json()) as { url: string; expiresAt: number };
+}
+
+export function useFnOSGateway(directory: string, offset: number, selectedScope?: PhotoScope) {
+  const user = useCurrentUser();
+  const key = ["fnos", user?.name, "gateway"];
+  const common = { gcTime: 0, retry: false };
+  const capabilities = useFnOSCapabilities();
+  const configured = capabilities.data?.albums === "configured";
+  const scope = selectedScope ?? (configured ? "mine" : "directories");
+  const enabled = !!capabilities.data?.bound;
   const folders = useQuery({
     ...common,
     enabled: enabled && !directory,
@@ -133,23 +119,9 @@ export function useFnOSGateway(directory: string, offset: number, selectedScope?
       ).json();
     },
   });
-  const status = useQuery({
-    ...common,
-    enabled: enabled && configured && !!last,
-    queryKey: [...key, "catalog", last],
-    queryFn: async ({ signal }): Promise<Status> => {
-      if (!last) throw Error("No upload");
-      const params = new URLSearchParams({ key: last.key });
-      if (last.album) params.set("album", last.album);
-      return (await request("catalog?" + params, { method: "POST", signal })).json();
-    },
-    refetchInterval: ({ state }) =>
-      state.status === "success" && state.dataUpdateCount < 40 && (state.data?.catalog === "pending" || state.data?.album === "pending")
-        ? 15000
-        : false,
-  });
-  return { capabilities, bind, folders, photos, scope, configured, status, track, subject: user?.name ?? "" };
+  return { capabilities, folders, photos, scope, configured };
 }
+
 export function useFnOSPreview(dir: string, item: GatewayItem) {
   const user = useCurrentUser();
   return useQuery({
@@ -160,6 +132,7 @@ export function useFnOSPreview(dir: string, item: GatewayItem) {
     queryFn: async ({ signal }) => (await request("preview?" + photoParams(dir, item), { signal })).blob(),
   });
 }
+
 export async function referenceFnOSPhoto(dir: string, item: GatewayItem) {
   const resp = await request("resolve?" + photoParams(dir, item), { method: "POST" });
   return fromJson(AttachmentSchema, await resp.json());

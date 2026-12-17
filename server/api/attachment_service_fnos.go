@@ -16,17 +16,34 @@ import (
 	"github.com/usememos/memos/store"
 )
 
+// fnosStorage reports whether new attachments belong to the fnOS gateway. The
+// gateway is one storage instance among the others: enabling it no longer
+// takes over uploads while Local, Database or S3 stays the default.
+func fnosStorage(setting *storepb.InstanceStorageSetting) bool {
+	storage := store.GetDefaultStorage(setting)
+	return storage != nil && storage.Type == storepb.StorageType_STORAGE_TYPE_FNOS
+}
+
 func (s *APIService) saveFnOS(ctx context.Context, create *store.Attachment, source io.Reader) error {
 	user, err := s.fetchCurrentUser(ctx)
 	if err != nil || user == nil || user.ID != create.CreatorID {
 		return status.Errorf(codes.PermissionDenied, "fnOS identity required")
+	}
+	if len(create.Filename) > fnos.MaxFilenameBytes {
+		return status.Errorf(codes.InvalidArgument, "filename exceeds fnOS gateway limit (%d bytes)", fnos.MaxFilenameBytes)
 	}
 	if create.Size > fnos.MaxSize {
 		return status.Errorf(codes.ResourceExhausted, "fnOS attachment too large")
 	}
 	headers := http.Header{}
 	headers.Set("Idempotency-Key", create.UID)
-	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), "POST", "uploads", url.Values{"name": {create.Filename}}, source, headers)
+	query := url.Values{"name": {create.Filename}}
+	// An instance-wide subdirectory keeps uploads out of the gateway's default
+	// folder without changing each user's root. Empty means the default folder.
+	if path := fnos.ReadUploadPath(s.Profile.Data); path != "" {
+		query.Set("path", path)
+	}
+	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), "POST", "uploads", query, source, headers)
 	if err != nil {
 		return status.Errorf(codes.Unavailable, "fnOS gateway unavailable")
 	}

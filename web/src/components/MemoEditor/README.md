@@ -17,10 +17,10 @@ Both modes show the memo through the same binding of [`@usememos/editor`](https:
 
 ```
 MemoEditor                 memo level: name | draft seed, mode, data, draft store, mutations
-├── MemoContentView        the read-only surface: navigation, anchors, link cards, search highlight
-│   └── MemoMarkdown       the editor binding: dialect, theme, labels, URL policy, memo syntax, decorations
-└── EditSession            the editing surface: chrome, uploads, audio, suggestions, save
-    └── Editor             MemoMarkdown editable, with the composer's extensions, behind EditorController
+鈹溾攢鈹€ MemoContentView        the read-only surface: navigation, anchors, link cards, search highlight
+鈹?  鈹斺攢鈹€ MemoMarkdown       the editor binding: dialect, theme, labels, URL policy, memo syntax, decorations
+鈹斺攢鈹€ EditSession            the editing surface: chrome, uploads, audio, suggestions, save
+    鈹斺攢鈹€ Editor             MemoMarkdown editable, with the composer's extensions, behind EditorController
 ```
 
 - **`MemoMarkdown.tsx`** binds the editor to memos once: the memo Markdown dialect, the theme in the app's CSS variables, translated labels, the image and link URL policy, the memo syntax extensions (math, footnotes, tags, mentions, highlighted code, Mermaid diagrams drawn by Pele), raw HTML through the editor's `sanitizeHtml` option (`memoSanitizeHtml`: DOMPurify with memos' allowlist in `lib/html-sanitize-schema.ts`, trusted iframe hosts, and link and image defaults; loaded on first use) and the stylesheet. `useMemoDecorations` is the one flow for tag colors and resolved mentions, with one redecorate effect. Everything a surface adds sits around this component; nothing in memos styles the editor's own classes. The tag and mention classes memos hands the editor apply in source mode too, so the parts that draw an inline tint take the `rich:` variant (index.css), which is everything outside the editor's `.mbe-source-mode` root; source mode shows a tag as text in its color.
@@ -49,7 +49,7 @@ A reducer (`edit/state/reducer.ts`) drives an external store; consumers subscrib
 
 ### Formatting and source mode
 
-Formatting is the editor's own: its toolbar appears over selected text, the slash menu and Markdown shortcuts change block types, and its keys cover the rest. The editor's `mode` option shows the whole memo as Markdown text, with its syntax highlighted, and edits it as text; `useSourceMode` (`@/hooks/useSourceMode`) keeps the choice in the account's `EDITOR` user setting (`source_mode`), so it follows the user to every device; a switch applies at once and reverts if saving fails, and Settings → Editor changes the same value. To people it is "Markdown mode", the ＋ menu's item with the code glyph (Lucide `CodeXml`), checked while on; in code it keeps the editor's name, source mode. Switching changes no text and emits no change. In source mode the toolbar, slash menu, block handle and link card do not show; the `#tag` and `:emoji` popups open as in rich mode, the formatting keys edit the Markdown, and the checklist chip toggles the task marker on the caret's line through the same `toggleTaskList` command. The controller reads tags and checklists from the text parsed as a memo. The source text is in the body font (the editor's `sourceFont` token is left at its default) so a switch keeps the text's rhythm; nothing in memos targets the editor's source classes.
+Formatting is the editor's own: its toolbar appears over selected text, the slash menu and Markdown shortcuts change block types, and its keys cover the rest. The editor's `mode` option shows the whole memo as Markdown text, with its syntax highlighted, and edits it as text; `useSourceMode` (`@/hooks/useSourceMode`) keeps the choice in the account's `EDITOR` user setting (`source_mode`), so it follows the user to every device; a switch applies at once and reverts if saving fails, and Settings 鈫?Editor changes the same value. To people it is "Markdown mode", the 锛?menu's item with the code glyph (Lucide `CodeXml`), checked while on; in code it keeps the editor's name, source mode. Switching changes no text and emits no change. In source mode the toolbar, slash menu, block handle and link card do not show; the `#tag` and `:emoji` popups open as in rich mode, the formatting keys edit the Markdown, and the checklist chip toggles the task marker on the caret's line through the same `toggleTaskList` command. The controller reads tags and checklists from the text parsed as a memo. The source text is in the body font (the editor's `sourceFont` token is left at its default) so a switch keeps the text's rhythm; nothing in memos targets the editor's source classes.
 
 ### Saving
 
@@ -57,19 +57,17 @@ Formatting is the editor's own: its toolbar appears over selected text, the slas
 
 ### Attachments, links and place
 
-With the [fnOS FPK gateway](../../../../server/fileserver/README.md#fnos-photos) enabled, **＋ → fnOS NAS** opens the
-same picker for posts and comments. Pair once with a code from the FPK. The user authorizes folders and chooses the
-default upload directory in the FPK. The editor offers two operations.
+With the [fnOS FPK gateway](../../../../server/fileserver/README.md#fnos-photos) enabled, **plus → fnOS NAS** opens a
+picker for posts and comments. Linking the fnOS account happens once, in **Settings → Storage → fnOS NAS**; the picker
+never asks for a pairing code. Uploads are no longer part of it either: **plus → attachment** follows the instance's
+default storage, which can be the fnOS gateway.
 
-- **Select existing photos.** Browse an authorized folder, preview JPEG, PNG or GIF files and select multiple items.
-  The experimental Photos adapter also exposes personal and shared albums when configured. Real album authorization
-  is awaiting [device validation](../../../../docs/design/in-progress/fnos-photo-validation.md). A preview-only item stays a preview.
-  The picker resolves each selection into an attachment reference in selection order. Successful items enter the draft
-  without uploading the image again. Failed items remain selected for retry.
-- **Upload to fnOS.** The picker uses the normal attachment uploader and adds the returned attachment to the draft.
-  Files go to the user's default upload directory even when another folder is open. When an eligible album is selected,
-  the picker can also request addition to it. The latest upload can be stored while Photos indexing or membership
-  confirmation is still pending. If membership is uncertain, check the existing upload before retrying.
+- **Select existing photos.** Browse albums, the shared list or an authorized folder, preview images and select
+  several. Albums and the whole library come from the fnOS photos index; a preview-only item stays a preview.
+- **Insert as attachments or external links.** *As attachments* registers an attachment reference per item, in
+  selection order, without uploading the image again. *As external links* writes an image link to the memo body:
+  the picture stays on fnOS and the browser loads it from the gateway. External links keep working across restarts
+  but are readable by anyone who can open the memo, so pick attachments when per-viewer access matters.
 
 The [picker](edit/Toolbar/FnOSGatewayDialog.tsx) and [query hook](../../hooks/useFnOSGateway.ts) use the gateway
 when the server reports `"gateway"`. The older mounted-folder and WebDAV picker uses local draft copies.
@@ -109,7 +107,7 @@ When text generation is configured, the `#` picker in new and existing top-level
 ### Presentation: in a card, inline, hosted
 
 - **In a card** (`frameless`): the card is the frame, so the session has no background, border or padding of its own outside focus mode. `MemoView` flips its body into the session by name and keeps its header, frame and reactions mounted.
-- **Inline** (Home, panels): the session brings its own frame. The ＋ menu offers focus mode, which expands it over the page; the exit button minimizes it back.
+- **Inline** (Home, panels): the session brings its own frame. The 锛?menu offers focus mode, which expands it over the page; the exit button minimizes it back.
 - **Hosted** (`onFocusModeExit`): a host presents the session full-screen and owns that frame (`contexts/GlobalMemoEditorContext.tsx`). It mounts straight into focus mode and exits by calling back to dismiss the host.
 
 Focus mode is a sheet narrower than the page (`max-w-3xl`): its header, text and footer share one left edge, and the text is set larger (`MEMO_FOCUS_EDITOR_THEME`). Its header row shows only the memo's time on the left, as `TimestampPopover`: the time control once the memo has one (an edit, or a new memo dated from the calendar), otherwise "Now" in the viewer's language. The button that leaves the frame is on the right.
@@ -126,19 +124,19 @@ A new draft starts with the audience of where it is written (`defaultVisibilityF
 
 ```
 MemoEditor/
-├── index.ts                # MemoEditor, preloadMemoEditing, prop types
-├── MemoEditor.tsx          # The memo-level component: modes, data, draft store, lazy session
-├── MemoMarkdown.tsx        # The editor binding
-├── useMemoDecorations.ts   # Tag colors and resolved mentions, one redecorate
-├── view/                   # Read-only surface: MemoContentView, linkCards, headings, navigation, search highlight
-└── edit/                   # Editing surface
-    ├── EditSession.tsx         # The chrome over the draft store
-    ├── Editor.tsx              # MemoMarkdown editable + composer extensions + controller
-    ├── controller.ts, extensions.ts, uploadAnchors.ts, editor.css
-    ├── draftKey.ts             # Identity → draft key, legacy migration
-    ├── initialState.ts         # The store's first state, from the memo or the draft
-    ├── state/, services/, hooks/, components/, Toolbar/, types/, utils/
-    └── constants.ts
+鈹溾攢鈹€ index.ts                # MemoEditor, preloadMemoEditing, prop types
+鈹溾攢鈹€ MemoEditor.tsx          # The memo-level component: modes, data, draft store, lazy session
+鈹溾攢鈹€ MemoMarkdown.tsx        # The editor binding
+鈹溾攢鈹€ useMemoDecorations.ts   # Tag colors and resolved mentions, one redecorate
+鈹溾攢鈹€ view/                   # Read-only surface: MemoContentView, linkCards, headings, navigation, search highlight
+鈹斺攢鈹€ edit/                   # Editing surface
+    鈹溾攢鈹€ EditSession.tsx         # The chrome over the draft store
+    鈹溾攢鈹€ Editor.tsx              # MemoMarkdown editable + composer extensions + controller
+    鈹溾攢鈹€ controller.ts, extensions.ts, uploadAnchors.ts, editor.css
+    鈹溾攢鈹€ draftKey.ts             # Identity 鈫?draft key, legacy migration
+    鈹溾攢鈹€ initialState.ts         # The store's first state, from the memo or the draft
+    鈹溾攢鈹€ state/, services/, hooks/, components/, Toolbar/, types/, utils/
+    鈹斺攢鈹€ constants.ts
 ```
 
 ## Testing

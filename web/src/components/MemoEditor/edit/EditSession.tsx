@@ -159,6 +159,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
   }, [defaultCreateTime, memo, isInitialized, actions, dispatch]);
 
   const insertTranscribedText = useCallback((text: string) => editorRef.current?.insertMarkdown(text), []);
+  /** The fnOS picker can insert an image link that stays on the NAS. */
+  const insertMarkdown = useCallback((markdown: string) => editorRef.current?.insertMarkdown(markdown), []);
 
   const { transcribeAttachment, transcribingAttachment } = useAttachmentTranscription(insertTranscribedText);
 
@@ -449,6 +451,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
             viewToggles={viewToggles}
             sourceMode={sourceMode}
             onInsertImages={handleInsertImages}
+            onInsertMarkdown={insertMarkdown}
             onDrawingClick={drawing.openNew}
           />
         </div>

@@ -162,6 +162,8 @@ const (
 	InstanceSetting_LOCAL InstanceSetting_StorageType = 2
 	// Stores attachment content in an S3-compatible object store.
 	InstanceSetting_S3 InstanceSetting_StorageType = 3
+	// Stores attachment metadata only; bytes live in the fnOS gateway.
+	InstanceSetting_FNOS InstanceSetting_StorageType = 4
 )
 
 // Enum value maps for InstanceSetting_StorageType.
@@ -171,12 +173,14 @@ var (
 		1: "DATABASE",
 		2: "LOCAL",
 		3: "S3",
+		4: "FNOS",
 	}
 	InstanceSetting_StorageType_value = map[string]int32{
 		"STORAGE_TYPE_UNSPECIFIED": 0,
 		"DATABASE":                 1,
 		"LOCAL":                    2,
 		"S3":                       3,
+		"FNOS":                     4,
 	}
 )
 
@@ -2835,7 +2839,7 @@ const file_api_instance_service_proto_rawDesc = "" +
 	"\rtranscription\x18\x01 \x01(\bR\rtranscription\x12'\n" +
 	"\x0ftag_suggestions\x18\x02 \x01(\bR\x0etagSuggestions\x12'\n" +
 	"\x0fsemantic_search\x18\x03 \x01(\bR\x0esemanticSearch\"\x1b\n" +
-	"\x19GetInstanceProfileRequest\"\xd3'\n" +
+	"\x19GetInstanceProfileRequest\"\xdd'\n" +
 	"\x0fInstanceSetting\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12T\n" +
 	"\x0fgeneral_setting\x18\x02 \x01(\v2).memos.api.InstanceSetting.GeneralSettingH\x00R\x0egeneralSetting\x12T\n" +
@@ -2971,12 +2975,13 @@ const file_api_instance_service_proto_rawDesc = "" +
 	"\x02AI\x10\x06\x12\n" +
 	"\n" +
 	"\x06ACCESS\x10\a\x12\x10\n" +
-	"\fUSAGE_LIMITS\x10\b\"\x04\b\x03\x10\x03*\fMEMO_RELATED\"L\n" +
+	"\fUSAGE_LIMITS\x10\b\"\x04\b\x03\x10\x03*\fMEMO_RELATED\"V\n" +
 	"\vStorageType\x12\x1c\n" +
 	"\x18STORAGE_TYPE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bDATABASE\x10\x01\x12\t\n" +
 	"\x05LOCAL\x10\x02\x12\x06\n" +
-	"\x02S3\x10\x03\"\xb4\x01\n" +
+	"\x02S3\x10\x03\x12\b\n" +
+	"\x04FNOS\x10\x04\"\xb4\x01\n" +
 	"\x0eAIProviderType\x12 \n" +
 	"\x1cAI_PROVIDER_TYPE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +

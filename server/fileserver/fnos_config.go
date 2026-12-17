@@ -32,9 +32,11 @@ type fnosConfiguration struct {
 }
 
 type fnosAddress struct {
-	URL    string `json:"url"`
-	Source string `json:"source,omitempty"`
-	Mode   string `json:"mode,omitempty"`
+	URL string `json:"url"`
+	// UploadPath is the relative subdirectory used for new attachments.
+	UploadPath string `json:"uploadPath,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Mode       string `json:"mode,omitempty"`
 }
 
 // RegisterFnOSRoutes exposes fnOS configuration and photos to authorized users.
@@ -119,7 +121,11 @@ func (s *FileServerService) withFnOSUser(userID int32, handler httphandler.Func)
 }
 
 func (c *fnosConfiguration) get(w http.ResponseWriter, _ *http.Request) error {
-	return httphandler.JSON(w, http.StatusOK, c.address(c.readRoot()))
+	address := c.address(c.readRoot())
+	if c.gateway {
+		address.UploadPath = fnos.ReadUploadPath(filepath.Dir(c.filename))
+	}
+	return httphandler.JSON(w, http.StatusOK, address)
 }
 
 func (c *fnosConfiguration) status(w http.ResponseWriter, _ *http.Request) error {
@@ -141,10 +147,20 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 	defer rc.SetReadDeadline(time.Time{})
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
 	var input struct {
-		URL *string `json:"url"`
+		URL        *string `json:"url"`
+		UploadPath *string `json:"uploadPath"`
 	}
 	if err != nil || json.Unmarshal(data, &input) != nil || input.URL == nil {
 		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid fnOS address"}
+	}
+	if input.UploadPath != nil {
+		raw := strings.TrimSpace(*input.UploadPath)
+		if raw != "" && fnos.NormalizeUploadPath(raw) == "" {
+			return &httphandler.Error{Code: http.StatusBadRequest, Message: "upload path must be a relative directory"}
+		}
+		if err := c.saveUploadPath(fnos.NormalizeUploadPath(raw)); err != nil {
+			return &httphandler.Error{Code: http.StatusInternalServerError, Message: "could not save upload path", Cause: err}
+		}
 	}
 	root, err := c.parseAddress(*input.URL)
 	if err != nil {
@@ -155,6 +171,33 @@ func (c *fnosConfiguration) save(w http.ResponseWriter, r *http.Request) error {
 		return &httphandler.Error{Code: http.StatusInternalServerError, Message: "could not save fnOS address", Cause: err}
 	}
 	return httphandler.JSON(w, http.StatusOK, address)
+}
+
+// saveUploadPath writes the relative upload subdirectory atomically. An empty
+// value removes it, which restores the gateway's default upload folder.
+func (c *fnosConfiguration) saveUploadPath(value string) error {
+	path := fnos.UploadPathPath(filepath.Dir(c.filename))
+	if value == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	file, err := os.CreateTemp(filepath.Dir(path), ".fnos-upload-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	if _, err = file.WriteString(value + "\n"); err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
 }
 
 func (c *fnosConfiguration) replace(root *url.URL, value string) error {

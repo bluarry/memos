@@ -416,3 +416,30 @@ func storageIDs(storages []*storepb.Storage) []string {
 	}
 	return ids
 }
+
+func TestNormalizeInstanceStorageSettingAcceptsFnOSStorage(t *testing.T) {
+	// A named gateway storage keeps its identity and can be the default.
+	selected := &storepb.InstanceStorageSetting{
+		Storages:         []*storepb.Storage{{Id: "fnos", Type: storepb.StorageType_STORAGE_TYPE_FNOS}},
+		DefaultStorageId: "fnos",
+	}
+	store.NormalizeInstanceStorageSetting(selected)
+	require.Equal(t, "fnOS NAS", store.GetDefaultStorage(selected).GetName())
+	require.Equal(t, "fnos", store.GetDefaultStorage(selected).GetId())
+
+	// An unnamed gateway storage still receives the stable identity instead of
+	// an empty one, so attachments and the registry agree on the reference.
+	unnamed := &storepb.InstanceStorageSetting{
+		Storages: []*storepb.Storage{{Type: storepb.StorageType_STORAGE_TYPE_FNOS}},
+	}
+	store.NormalizeInstanceStorageSetting(unnamed)
+	var fnos *storepb.Storage
+	for _, configured := range unnamed.Storages {
+		if configured.Type == storepb.StorageType_STORAGE_TYPE_FNOS {
+			fnos = configured
+		}
+	}
+	require.NotNil(t, fnos)
+	require.Equal(t, "fnos", fnos.Id)
+	require.Equal(t, "fnOS NAS", fnos.Name)
+}

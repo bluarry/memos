@@ -195,10 +195,21 @@ func (s *APIService) startAttachmentUpload(ctx context.Context, request *apipb.U
 	if replaced != nil {
 		state.uid, state.replace = replaced.UID, true
 	}
-	if fnos.Enabled() && spec.TotalSize > fnos.MaxSize {
+	// The gateway storage keeps chunks in bounded memory: no bytes may land in
+	// the Memos data directory or a temp file on the server's disk.
+	storageSetting, err := s.Store.GetInstanceStorageSetting(ctx)
+	if err != nil {
+		return "", nil, status.Errorf(codes.Internal, "failed to get storage setting: %v", err)
+	}
+	remote := fnosStorage(storageSetting)
+	if remote && spec.TotalSize > fnos.MaxSize {
 		return "", nil, status.Errorf(codes.ResourceExhausted, "fnOS attachment too large")
 	}
-	return s.attachmentUploads.allocate(s.Profile.Data, attachmentUploadTempPrefix, ownerID, spec.TotalSize, state, fnos.Enabled())
+	// Fail before staging bytes when the gateway would reject the name anyway.
+	if remote && len(spec.Attachment.GetFilename()) > fnos.MaxFilenameBytes {
+		return "", nil, status.Errorf(codes.InvalidArgument, "filename exceeds fnOS gateway limit (%d bytes)", fnos.MaxFilenameBytes)
+	}
+	return s.attachmentUploads.allocate(s.Profile.Data, attachmentUploadTempPrefix, ownerID, spec.TotalSize, state, remote)
 }
 
 // Keep the existing MIME, motion and EXIF processing path without writing NAS data locally.

@@ -222,6 +222,14 @@ const InsertMenu = (props: InsertMenuProps) => {
             const { metadata } = getState();
             dispatch(actions.setMetadata({ attachments: [...metadata.attachments, ...photos] }));
           }}
+          onInsertLinks={(links) => {
+            // External links keep the picture on fnOS: the memo stores an image
+            // URL that the gateway signs, not an attachment Memos has to serve.
+            const markdown = links
+              .map((link) => `![${link.name.replaceAll("[", "\\[").replaceAll("]", "\\]")}](${link.url})`)
+              .join("\n");
+            if (markdown) props.onInsertMarkdown?.(markdown);
+          }}
         />
       )}
       {fnosAvailable && fnosAvailable !== "gateway" && fnosDialogOpen && (

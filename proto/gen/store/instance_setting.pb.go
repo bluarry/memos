@@ -114,6 +114,8 @@ const (
 	StorageType_STORAGE_TYPE_LOCAL StorageType = 2
 	// S3 stores attachment content in an S3-compatible object store.
 	StorageType_STORAGE_TYPE_S3 StorageType = 3
+	// FNOS stores attachment metadata only; the bytes live in the fnOS gateway.
+	StorageType_STORAGE_TYPE_FNOS StorageType = 4
 )
 
 // Enum value maps for StorageType.
@@ -123,12 +125,14 @@ var (
 		1: "STORAGE_TYPE_DATABASE",
 		2: "STORAGE_TYPE_LOCAL",
 		3: "STORAGE_TYPE_S3",
+		4: "STORAGE_TYPE_FNOS",
 	}
 	StorageType_value = map[string]int32{
 		"STORAGE_TYPE_UNSPECIFIED": 0,
 		"STORAGE_TYPE_DATABASE":    1,
 		"STORAGE_TYPE_LOCAL":       2,
 		"STORAGE_TYPE_S3":          3,
+		"STORAGE_TYPE_FNOS":        4,
 	}
 )
 
@@ -2202,12 +2206,13 @@ const file_store_instance_setting_proto_rawDesc = "" +
 	"\x06ACCESS\x10\b\x12\x10\n" +
 	"\fUSAGE_LIMITS\x10\t\x12\x17\n" +
 	"\x13CONFIGURATION_STATE\x10\n" +
-	"\"\x04\b\x04\x10\x04*\fMEMO_RELATED*s\n" +
+	"\"\x04\b\x04\x10\x04*\fMEMO_RELATED*\x8a\x01\n" +
 	"\vStorageType\x12\x1c\n" +
 	"\x18STORAGE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15STORAGE_TYPE_DATABASE\x10\x01\x12\x16\n" +
 	"\x12STORAGE_TYPE_LOCAL\x10\x02\x12\x13\n" +
-	"\x0fSTORAGE_TYPE_S3\x10\x03*\xb4\x01\n" +
+	"\x0fSTORAGE_TYPE_S3\x10\x03\x12\x15\n" +
+	"\x11STORAGE_TYPE_FNOS\x10\x04*\xb4\x01\n" +
 	"\x0eAIProviderType\x12 \n" +
 	"\x1cAI_PROVIDER_TYPE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +

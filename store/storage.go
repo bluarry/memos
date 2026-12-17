@@ -16,6 +16,7 @@ import (
 const (
 	databaseStorageID = "database"
 	localStorageID    = "local"
+	fnosStorageID     = "fnos"
 )
 
 type storageDriverCacheKey [sha256.Size]byte
@@ -412,6 +413,9 @@ func storageID(storage *storepb.Storage) string {
 		return databaseStorageID
 	case storepb.StorageType_STORAGE_TYPE_LOCAL:
 		return localStorageID
+	case storepb.StorageType_STORAGE_TYPE_FNOS:
+		// One gateway serves the instance, so its storage identity is fixed.
+		return fnosStorageID
 	case storepb.StorageType_STORAGE_TYPE_S3:
 		config := storage.GetS3Config()
 		if config == nil {
@@ -438,6 +442,8 @@ func defaultStorageName(storage *storepb.Storage) string {
 		return "Database"
 	case storepb.StorageType_STORAGE_TYPE_LOCAL:
 		return "Local"
+	case storepb.StorageType_STORAGE_TYPE_FNOS:
+		return "fnOS NAS"
 	case storepb.StorageType_STORAGE_TYPE_S3:
 		if bucket := strings.TrimSpace(storage.GetS3Config().GetBucket()); bucket != "" {
 			return bucket

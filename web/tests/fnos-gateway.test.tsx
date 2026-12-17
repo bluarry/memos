@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { FnOSGatewayDialog } from "@/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog";
 
 const request = vi.hoisted(() => vi.fn());
+const links = vi.fn();
 vi.mock("@/hooks/useCurrentUser", () => ({ default: () => ({ name: "users/demo" }) }));
 vi.mock("@/hooks/useFnOSPhotos", () => ({ fnosFetch: request }));
 vi.mock("@/hooks/useReachability", () => ({ useReachability: () => "online" }));
@@ -43,7 +44,7 @@ test("distinguishes denied personal albums from shared albums and references a p
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <FnOSGatewayDialog onAdd={add} onClose={vi.fn()} />
+      <FnOSGatewayDialog onAdd={add} onInsertLinks={links} onClose={vi.fn()} />
     </QueryClientProvider>,
   );
   try {
@@ -103,7 +104,7 @@ test("uses existing gateway attachments in selection order without re-uploading 
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <FnOSGatewayDialog onAdd={add} onClose={close} />
+      <FnOSGatewayDialog onAdd={add} onInsertLinks={links} onClose={close} />
     </QueryClientProvider>,
   );
   try {
@@ -121,8 +122,7 @@ test("uses existing gateway attachments in selection order without re-uploading 
   }
 });
 
-test("shows unavailable fallback when a directory preview fails", async () => {
-  request.mockImplementation(async (path: string) => {
+test("shows unavailable fallback when a directory preview fails", async () => {  request.mockImplementation(async (path: string) => {
     const url = new URL(path, "https://memos.example/");
     switch (url.pathname) {
       case "/capabilities":
@@ -140,13 +140,57 @@ test("shows unavailable fallback when a directory preview fails", async () => {
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <FnOSGatewayDialog onAdd={vi.fn()} onClose={vi.fn()} />
+      <FnOSGatewayDialog onAdd={vi.fn()} onInsertLinks={links} onClose={vi.fn()} />
     </QueryClientProvider>,
   );
   try {
     fireEvent.click(await screen.findByText("Broken"));
     expect(await screen.findByText("broken.png")).toBeTruthy();
     expect(await screen.findByText("fnos.unavailable")).toBeTruthy();
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
+test("inserts an external link that keeps the picture on fnOS", async () => {
+  const add = vi.fn();
+  const insert = vi.fn();
+  const close = vi.fn();
+  request.mockImplementation(async (path: string) => {
+    const url = new URL(path, "https://memos.example/");
+    switch (url.pathname) {
+      case "/capabilities":
+        return Response.json({ bound: true, writable: true, albums: "configured", albumsSource: "index", direct: true });
+      case "/albums":
+        return Response.json({ items: [{ name: "Camera", ref: "album-camera", supported: true }], next: 0 });
+      case "/album-photos":
+        return Response.json({ items: [{ name: "IMG_0001.jpg", ref: "photo-1", variant: "original" }], next: 0 });
+      case "/preview":
+        return new Response("image");
+      case "/direct":
+        return Response.json({ url: "http://nas.lab.test:18543/d/signed-token", expiresAt: 0 });
+      default:
+        throw new Error("unexpected operation " + url.pathname);
+    }
+  });
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FnOSGatewayDialog onAdd={add} onInsertLinks={insert} onClose={close} />
+    </QueryClientProvider>,
+  );
+  try {
+    fireEvent.click(await screen.findByText("Camera"));
+    fireEvent.click(await screen.findByText("IMG_0001.jpg"));
+    fireEvent.click(screen.getByText("fnos.mode-links"));
+    fireEvent.click(screen.getByText("common.add (1)"));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(add).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith([{ name: "IMG_0001.jpg", url: "http://nas.lab.test:18543/d/signed-token" }]);
+    const direct = request.mock.calls.find(([path]) => String(path).startsWith("direct?album=album-camera&"));
+    expect(direct).toBeTruthy();
+    expect(JSON.parse(String(direct?.[1]?.body))).toEqual({ ref: "photo-1", durable: true });
   } finally {
     view.unmount();
     client.clear();

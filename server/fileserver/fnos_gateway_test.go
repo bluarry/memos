@@ -2,6 +2,7 @@ package fileserver
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
@@ -28,6 +29,21 @@ import (
 	"github.com/usememos/memos/store"
 )
 
+// selectFnOSStorage makes the gateway the default attachment storage. The
+// gateway itself is enabled by its environment credentials; routing follows the
+// storage registry, so a test must choose this storage explicitly.
+func selectFnOSStorage(t *testing.T, stores *store.Store) {
+	t.Helper()
+	_, err := stores.UpsertInstanceSetting(context.Background(), &storepb.InstanceSetting{
+		Key: storepb.InstanceSettingKey_STORAGE,
+		Value: &storepb.InstanceSetting_StorageSetting{StorageSetting: &storepb.InstanceStorageSetting{
+			FilepathTemplate: "assets/{timestamp}_{uuid}_{filename}",
+			Storages:         []*storepb.Storage{{Id: "fnos", Name: "fnOS NAS", Type: storepb.StorageType_STORAGE_TYPE_FNOS}},
+			DefaultStorageId: "fnos",
+		}},
+	})
+	require.NoError(t, err)
+}
 func TestFnOSGatewayAttachmentLifecycle(t *testing.T) {
 	svc, fs, stores, cleanup := newShareAttachmentTestServices(t.Context(), t)
 	defer cleanup()
@@ -35,6 +51,7 @@ func TestFnOSGatewayAttachmentLifecycle(t *testing.T) {
 	fs.FnOSPhotos = svc
 	owner, err := stores.CreateUser(t.Context(), &store.User{Username: "nasadmin", Role: store.RoleAdmin})
 	require.NoError(t, err)
+	selectFnOSStorage(t, stores)
 	ctx := auth.SetUserInContext(t.Context(), owner, "")
 	tlsDir := t.TempDir()
 	t.Setenv("MEMOS_FNOS_GATEWAY_TLS", tlsDir)
@@ -151,6 +168,7 @@ func TestFnOSGatewayHTTPModeLifecycle(t *testing.T) {
 	defer cleanup()
 	defer svc.CloseUploads()
 	fs.FnOSPhotos = svc
+	selectFnOSStorage(t, stores)
 	owner, err := stores.CreateUser(t.Context(), &store.User{Username: "nashttp", Role: store.RoleAdmin})
 	require.NoError(t, err)
 	ctx := auth.SetUserInContext(t.Context(), owner, "")

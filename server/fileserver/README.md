@@ -40,20 +40,21 @@ the server injects as `MemoExporter`; without it the route answers `404`.
 
 ## fnOS Photos
 
-### FPK gateway 0.2.1 · awaiting device validation
+### FPK gateway 0.3.0 · validated on an isolated device
 
 Use the Memos build containing [the gateway routes](fnos_gateway.go) with the separate native
-`FnosPhotoGateway` FPK. Local SQLite tests exercised both applications over mutual TLS with simulated fnOS
-permissions and Photos responses. Installation, real file permissions, album access, indexing and album membership
-still require an authorized, isolated test device. Keep production out of these tests.
+`FnosPhotoGateway` FPK. The gateway reads the fnOS photos index and serves album, library and image requests;
+Memos keeps attachment metadata, references and, for external links, the gateway URL in the memo body.
+Integration tests cover both transports; the index path was validated against fnOS 1.2.1102 with trim.photos 0.9.14.
+Real file permissions, album membership and uploads still belong on an isolated device. Keep production out of these tests.
 
 #### Connect over LAN HTTP
 
 On the isolated fnOS host, set up `TRIM_PKGETC/http.keys` with a random 32-byte key per application
 in hexadecimal. Restart the FPK to enable HTTP on port 18543. Set `MEMOS_FNOS_GATEWAY_HTTP_KEY` to
 the matching key in the Memos process. Save `http://<private-IP>:18543/` in **fnOS Gateway URL**,
-then pair the user with a one-time code in **＋ → fnOS NAS**. Keys and attachments travel in plaintext.
-See the [acceptance instructions](../../docs/design/in-progress/acceptance-explore-fnos.md#2-连接隔离飞牛验证目录选图和上传).
+then link the user with a one-time code in **Settings → Storage → fnOS NAS**. Keys and attachments travel in plaintext.
+See the [acceptance instructions](../../docs/design/in-progress/process/acceptance-explore-fnos.md#2-连接隔离飞牛验证目录选图和上传).
 
 #### Connect over mutual TLS
 
@@ -67,7 +68,7 @@ See the [acceptance instructions](../../docs/design/in-progress/acceptance-explo
    **fnOS Gateway URL**, for example `https://gateway.lab.example.test:18543/`. The host must match the server
    certificate. Memos saves the URL in `{data_dir}/fnos-gateway-url` and appends `/v1/` itself.
 4. As the fnOS user, open the FPK on the desktop, authorize personal directories and choose the default upload
-   directory. Generate a single-use code and enter it within three minutes in **＋ → fnOS NAS** in the Memos editor.
+   directory. Generate a single-use code and enter it within three minutes in **Settings → Storage → fnOS NAS**.
    Each application account pairs independently. The Memos backend derives `X-App-Subject` from the authenticated user.
 
 #### Check the connection and the source
@@ -77,19 +78,22 @@ See the [acceptance instructions](../../docs/design/in-progress/acceptance-explo
 | `GET status` | `"gateway"` identifies the selected Memos mode. This call makes no network request to the FPK. |
 | `GET capabilities` | A successful response checks the connection. Look for `bound` and `writable` separately. |
 | `POST bindings`, `DELETE bindings/current` | Pair with a single-use code or remove the current application's account binding. |
-| `GET directories`, `GET photos` | Browse the authorized folders and their direct image files. Directory access can work independently of Photos. |
+| `GET directories`, `GET photos` | Browse the authorized folders, the whole library and their direct image files. Directory access can work independently of Photos. |
 | `GET albums`, `GET album-photos` | Verify a known personal or shared album against the native Photos UI, including a member outside the authorized folders. |
 | `GET preview`, `POST resolve` | Preview a selection, then recheck access and register the available original or preview as an attachment reference. |
+| `POST direct` | Sign a gateway URL for one selection, so the memo can embed the picture as an external link instead of an attachment. `MEMOS_FNOS_DIRECT_BASE` overrides the origin used in that URL. |
 | `GET catalog`, `POST catalog` | GET checks status. POST can initiate an authorized album addition. File storage, indexing and confirmed membership are separate results. |
 
-The experimental Photos adapter is off by default. `albums=unavailable` leaves folder browsing available to bound
-users. `albums=configured` means the gateway loaded a per-user configuration. The previous CLI identity received
-HTTP 403 for both album lists. A supported way to issue and renew the assumed per-user Photos delegation remains
-unconfirmed. Treat a refusal as a permission failure. Do not substitute browser sessions or a shared administrator.
+`albums=configured` with `albumsSource=index` means the gateway reads the fnOS photos index for this user;
+`albumsSource=delegated` means a per-user Photos delegation file is in use. `albums=unavailable` leaves folder
+browsing available to bound users. fnOS exposes no third-party album scope: its gRPC photo services need a user
+session token and device id, so the index is the supported source. Treat a refusal as a permission failure and do not
+substitute browser sessions or a shared administrator.
 
 #### Storage and delivery
 
-Memos stores the `FNOS` storage type, an opaque reference and attachment metadata. Uploads can pass through memory for
+Memos stores the `FNOS` storage type, an opaque reference and attachment metadata. The `fnos` storage instance is one
+entry in the storage registry; uploads follow the default storage like any other backend. Uploads can pass through memory for
 media processing. The gateway publishes the file in the user's default directory. The file limit is 64 MiB, subject
 to the instance's lower limits and quotas. A failed gateway operation does not fall back to database, local or S3
 storage. Existing attachments keep their recorded storage type.
@@ -100,9 +104,9 @@ It forwards range requests, uses gateway thumbnails and sets `Cache-Control: pri
 changes can invalidate an existing reference. Deleting a Memos attachment leaves the source file in place.
 Keep the gateway mappings, application identity and source directories with the Memos backup.
 
-See the [integration design](../../docs/design/in-progress/fnos-photo-picker.md),
-[validation follow-up](../../docs/design/in-progress/fnos-validation-followup.md) and
-[validation plan](../../docs/design/in-progress/fnos-photo-validation.md) for the local checks and outstanding device tests.
+See the [integration design](../../docs/design/in-progress/dev/fnos-photo-picker.md),
+[validation follow-up](../../docs/design/in-progress/dev/fnos-validation-followup.md) and
+[validation plan](../../docs/design/in-progress/process/fnos-photo-validation.md) for the local checks and outstanding device tests.
 
 ### Legacy integrations
 
@@ -185,7 +189,7 @@ scanned. The picker uses the directory layout and supports JPEG, PNG, GIF and We
 ## Testing
 
 The [fnOS attachment lifecycle test](fnos_gateway_test.go) uses a simulated gateway. Cross-repository tests and
-the criteria for real album access are listed in the [validation plan](../../docs/design/in-progress/fnos-photo-validation.md).
+the criteria for real album access are listed in the [validation plan](../../docs/design/in-progress/process/fnos-photo-validation.md).
 
 Unit tests live in [fileserver_test.go](fileserver_test.go), covering permission checks, streaming, thumbnails, and metadata detection. Manual checks:
 

@@ -39,3 +39,22 @@ func TestHTTPGatewayRequest(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+func TestNormalizeUploadPath(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", ""},
+		{"memos", "memos"},
+		{"/memos/2026/", "memos/2026"},
+		{" memos/2026 ", "memos/2026"},
+		{"../escape", ""},
+		{"/etc", "etc"},
+		{"a/../b", ""},
+		{"a//b", ""},
+		{"a\\b", ""},
+		{".hidden", ".hidden"},
+	} {
+		if got := NormalizeUploadPath(tc.in); got != tc.want {
+			t.Errorf("NormalizeUploadPath(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

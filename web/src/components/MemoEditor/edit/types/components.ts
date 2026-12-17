@@ -100,7 +100,22 @@ export interface EditorToolbarProps {
   viewToggles?: EditorViewToggles;
   sourceMode: EditorSourceModeToggle;
   onInsertImages: (files: File[]) => void;
-  /** Opens the drawing sheet for a new drawing. */
+  /** Inserts Markdown at the caret, e.g. an image link that stays on fnOS. */
+  onInsertMarkdown?: (markdown: string) => void;
+  onDrawingClick?: () => void;
+}
+
+export interface InsertMenuProps {
+  isUploading?: boolean;
+  isSaving?: boolean;
+  location?: Location;
+  onLocationChange: (location?: Location) => void;
+  memoName?: string;
+  onAudioRecorderClick?: () => void;
+  viewToggles?: EditorViewToggles;
+  sourceMode: EditorSourceModeToggle;
+  onInsertImages: (files: File[]) => void;
+  onInsertMarkdown?: (markdown: string) => void;
   onDrawingClick?: () => void;
 }
 

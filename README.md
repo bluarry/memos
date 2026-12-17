@@ -1,4 +1,4 @@
-> ✨ Featured sponsor: [CodeRabbit — Industry-leading AI code reviews](https://coderabbit.link/usememos).
+> 鉁?Featured sponsor: [CodeRabbit 鈥?Industry-leading AI code reviews](https://coderabbit.link/usememos).
 
 <h1 id="memos">
   <picture>
@@ -11,7 +11,7 @@
 
 Memos is an open-source, self-hosted note-taking app that brings your everyday thoughts together in a personal timeline. Your data stays yours, and you choose what to keep private or share.
 
-[Demo](https://demo.usememos.com) · [Install](#quick-start) · [Docs](https://usememos.com/docs) · [Discord](https://discord.gg/tfPJa4UmAv)
+[Demo](https://demo.usememos.com) 路 [Install](#quick-start) 路 [Docs](https://usememos.com/docs) 路 [Discord](https://discord.gg/tfPJa4UmAv)
 
 [![Docker pulls](https://img.shields.io/docker/pulls/neosmemo/memos?style=flat-square&logo=docker)](https://hub.docker.com/r/neosmemo/memos)
 [![Latest release](https://img.shields.io/github/v/release/usememos/memos?style=flat-square&label=Release)](https://github.com/usememos/memos/releases)
@@ -47,18 +47,21 @@ Open http://localhost:5230 and create the first account. With this default confi
 
 Other ways to run Memos, including Docker Compose, Kubernetes, and a plain binary, are in the [deployment guide](https://usememos.com/docs/deploy).
 
-## fnOS NAS integration (awaiting device validation)
+## fnOS NAS integration
 
 The [FPK gateway integration](server/fileserver/README.md#fnos-photos) requires a gateway-enabled build of this fork
 and a separate native fnOS app. The quick start above runs the upstream image.
 
-In the editor, **＋ → fnOS NAS** lets a paired user select existing images or upload files to their default fnOS
-directory. Memos keeps attachment metadata and references. Back up the source files and gateway mappings as well.
-Local tests used simulated fnOS permissions and Photos responses. **Access to real named albums is still blocked
-on user-level Photos authorization.**
+**Settings → Storage** lists the fnOS gateway next to Local, Database and S3, and the same panel saves the gateway
+address and links the signed-in user's fnOS account. New attachments follow the default storage, and the editor's
+**plus → fnOS NAS** picker lists albums and the whole library from the fnOS photos index. Each selection can be
+inserted as an attachment (Memos serves the bytes) or as an external link that keeps the picture on fnOS; external
+links are readable by anyone who can open the memo, so attachments remain the choice when per-viewer access matters.
 
-See the [正在开发与验证的特性目录](docs/design/in-progress/README.md)、[接入设计](docs/design/in-progress/fnos-photo-picker.md)、[联调结果与后续改造计划](docs/design/in-progress/fnos-validation-followup.md)、[隔离环境验证方案](docs/design/in-progress/fnos-photo-validation.md)
-and [发现页与评论附件联合验收](docs/design/in-progress/explore-feed.md) for the current test scope.
+Memos keeps attachment metadata and references; back up the source files, the gateway mappings and its `direct.key`.
+See [the research note](docs/design/in-progress/research/fnos-album-index.md) for how the index is read and
+[the manual verification steps](docs/design/in-progress/process/fnos-memos-manual-verification.md) for the current
+test scope.
 
 ## Upgrading
 

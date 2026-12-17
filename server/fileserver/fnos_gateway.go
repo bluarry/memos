@@ -1,7 +1,9 @@
 package fileserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"mime"
 	"net/http"
@@ -17,6 +19,7 @@ import (
 	"github.com/usememos/memos/core/access"
 	"github.com/usememos/memos/internal/httphandler"
 	apipb "github.com/usememos/memos/proto/gen/api"
+	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/provider/fnos"
 	"github.com/usememos/memos/server/auth"
 	"github.com/usememos/memos/store"
@@ -42,7 +45,7 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 	}
 	mux.Handle("GET "+fnosRoute+"/config", s.withFnOSUser(0, cfg.get))
 	mux.Handle("PUT "+fnosRoute+"/config", s.withFnOSUser(0, cfg.save))
-	for _, route := range []string{"GET status", "GET capabilities", "GET albums", "GET album-photos", "GET catalog", "POST catalog", "GET directories", "GET photos", "GET preview", "POST resolve", "POST bindings", "DELETE bindings/current"} {
+	for _, route := range []string{"GET status", "GET capabilities", "GET albums", "GET album-photos", "GET catalog", "POST catalog", "GET directories", "GET photos", "GET preview", "POST resolve", "POST bindings", "DELETE bindings/current", "POST direct"} {
 		method, path, _ := strings.Cut(route, " ")
 		mux.Handle(method+" "+fnosRoute+"/"+path, httphandler.Func(func(w http.ResponseWriter, r *http.Request) error {
 			setSecurityHeaders(w)
@@ -83,6 +86,9 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 			if path == "bindings" {
 				body = http.MaxBytesReader(w, r.Body, 512)
 			}
+			if path == "direct" {
+				return s.fnOSDirectLink(w, r, ctx, user, cfg)
+			}
 			resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), method, path, q, body, nil)
 			if err != nil {
 				return &httphandler.Error{Code: 503, Message: "fnOS gateway unavailable", Cause: err}
@@ -101,6 +107,89 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 		}))
 	}
 	return nil
+}
+
+// fnOSDirectLink turns a picker selection into a browser-usable gateway URL.
+// The memo stores an external image instead of an attachment, so the caller
+// asks the gateway for a signed link rather than proxying the bytes here.
+func (s *FileServerService) fnOSDirectLink(w http.ResponseWriter, r *http.Request, ctx context.Context, user *store.User, cfg *fnosConfiguration) error {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	if err != nil {
+		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid direct link request"}
+	}
+	var input struct {
+		Ref        string `json:"ref"`
+		Object     string `json:"object"`
+		Attachment string `json:"attachment"`
+		Size       string `json:"size"`
+		TTL        int    `json:"ttl"`
+		Durable    bool   `json:"durable"`
+	}
+	if json.Unmarshal(raw, &input) != nil {
+		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid direct link request"}
+	}
+	// An uploaded file is addressed by its Memos attachment: the gateway learns
+	// the opaque object reference and serves the file directly. Picker
+	// selections keep using their own reference.
+	forward := map[string]any{"size": input.Size, "ttl": input.TTL, "durable": input.Durable}
+	switch {
+	case input.Attachment != "":
+		uid := strings.TrimPrefix(input.Attachment, "attachments/")
+		attachment, err := s.Store.GetAttachment(ctx, &store.FindAttachment{UID: &uid})
+		if err != nil || attachment == nil || attachment.CreatorID != user.ID ||
+			attachment.StorageType != storepb.AttachmentStorageType_FNOS || attachment.Reference == "" {
+			return &httphandler.Error{Code: http.StatusNotFound, Message: "fnOS attachment not found"}
+		}
+		forward["object"] = attachment.Reference
+	case input.Object != "":
+		forward["object"] = input.Object
+	case input.Ref != "":
+		forward["ref"] = input.Ref
+	default:
+		return &httphandler.Error{Code: http.StatusBadRequest, Message: "invalid direct link request"}
+	}
+	body, err := json.Marshal(forward)
+	if err != nil {
+		return &httphandler.Error{Code: http.StatusInternalServerError, Message: "could not build direct link request", Cause: err}
+	}
+	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), "POST", "direct", nil, bytes.NewReader(body), nil)
+	if err != nil {
+		return &httphandler.Error{Code: 503, Message: "fnOS gateway unavailable", Cause: err}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return gatewayError(resp.StatusCode)
+	}
+	var link struct {
+		URL       string `json:"url"`
+		ExpiresAt int64  `json:"expiresAt"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&link); err != nil || !strings.HasPrefix(link.URL, "/d/") {
+		return &httphandler.Error{Code: 503, Message: "fnOS gateway returned no direct link"}
+	}
+	base, err := fnosDirectBase(cfg)
+	if err != nil {
+		return &httphandler.Error{Code: 503, Message: "fnOS direct link base is not configured", Cause: err}
+	}
+	return httphandler.JSON(w, http.StatusOK, map[string]any{"url": base + link.URL, "path": link.URL, "expiresAt": link.ExpiresAt})
+}
+
+// fnosDirectBase is the browser-facing origin for direct links: the explicit
+// override first, then the gateway address this instance already saved.
+func fnosDirectBase(cfg *fnosConfiguration) (string, error) {
+	if raw := strings.TrimSpace(os.Getenv("MEMOS_FNOS_DIRECT_BASE")); raw != "" {
+		base, err := url.Parse(raw)
+		if err != nil || base.Hostname() == "" || (base.Scheme != "http" && base.Scheme != "https") ||
+			base.User != nil || base.Path != "" || base.RawQuery != "" || base.Fragment != "" {
+			return "", errors.New("MEMOS_FNOS_DIRECT_BASE must be an HTTP(S) origin without a path")
+		}
+		return strings.TrimRight(base.String(), "/"), nil
+	}
+	root := cfg.readRoot()
+	if root == nil {
+		return "", errors.New("fnOS gateway address is not saved")
+	}
+	return strings.TrimRight(root.String(), "/"), nil
 }
 
 func gatewayError(code int) error {
