@@ -1,0 +1,37 @@
+/*
+ * Moments: a light theme modeled on WeChat Moments' reading surface.
+ * Light gray canvas, white posts, deep WeChat green for primary actions and
+ * the subtle blue for author names and links. Sets all 29 @usememos/ui tokens.
+ */
+[data-theme="moments"] {
+  color-scheme: light;
+  --mu-canvas: #ededed;
+  --mu-surface: #ffffff;
+  --mu-well: #f7f7f7;
+  --mu-hover: #f1f1f1;
+  --mu-selected: #e7f3ea;
+  --mu-key: #ffffff;
+  --mu-key-hover: #f7f7f7;
+  --mu-edge: #dcdcdc;
+  --mu-control-edge: #808080;
+  --mu-line: #e5e5e5;
+  --mu-overlay: rgba(0, 0, 0, 0.45);
+  --mu-text: #191919;
+  --mu-text-secondary: #6b6b6b;
+  --mu-text-disabled: var(--mu-text-secondary);
+  --mu-primary: #067a3d;
+  --mu-primary-hover: #056733;
+  --mu-on-primary: #ffffff;
+  --mu-accent: #576b95;
+  --mu-selection: rgba(7, 193, 96, 0.18);
+  --mu-focus: #067a3d;
+  --mu-focus-edge: #067a3d;
+  --mu-success: #067a3d;
+  --mu-success-soft: #e7f6ee;
+  --mu-warning: #9a5b00;
+  --mu-warning-soft: #fff3e0;
+  --mu-danger: #c62828;
+  --mu-danger-key: #c62828;
+  --mu-danger-soft: #fdecec;
+  --mu-on-danger: #ffffff;
+}

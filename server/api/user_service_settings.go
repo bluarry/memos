@@ -119,6 +119,8 @@ func (s *APIService) UpdateUserSetting(ctx context.Context, request *apipb.Updat
 				updatedGeneral.Locale = incomingGeneral.Locale
 			case "save_media_metadata":
 				updatedGeneral.SaveMediaMetadata = incomingGeneral.SaveMediaMetadata
+			case "cover_url":
+				updatedGeneral.CoverUrl = incomingGeneral.CoverUrl
 			default:
 				// Ignore unsupported fields.
 			}

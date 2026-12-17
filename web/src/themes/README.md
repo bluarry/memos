@@ -5,8 +5,10 @@ then its color.md). Every token is a CSS variable named `--mu-<name>`; the Tailw
 carry an `mu-` prefix (`bg-mu-surface`, `text-mu-text-secondary`).
 
 - **Light and Dark** are the package's own themes, selected by `data-theme="light" | "dark"` on `<html>`.
-  `utils/theme.ts` sets the attribute from the saved preference (`default`, `default-dark`, `paper` or
+  `utils/theme.ts` sets the attribute from the saved preference (`moments`, `default`, `default-dark`, `paper` or
   `system`, kept as they are in the account setting and in localStorage) and the OS scheme.
+- **Moments** (`moments.css`) is the default app theme: a light WeChat-Moments-like palette (light gray canvas,
+  white posts, green primary actions, blue author/link accent) that sets every name in the package's `themeTokens` (29 colors).
 - **Paper** (`paper.css`) is memos' app theme: a `[data-theme="paper"]` rule that must set every name in
   the package's `themeTokens` (29 colors), with every text pair at 4.5:1 or more.
   `tests/paper-theme.test.ts` checks both. Its primary stays ink, warm rather than a brand hue.

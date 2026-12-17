@@ -66,7 +66,10 @@ vi.mock("@/components/WelcomeGuide", () => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ isUserSettingsInitialized: true }),
+  useAuth: () => ({ isUserSettingsInitialized: true, userGeneralSetting: undefined, refetchSettings: vi.fn() }),
+}));
+vi.mock("@/hooks/useUserQueries", () => ({
+  useUpdateUserGeneralSetting: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/contexts/GlobalMemoEditorContext", () => ({

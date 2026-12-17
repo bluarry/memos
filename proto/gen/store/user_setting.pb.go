@@ -283,8 +283,10 @@ type GeneralUserSetting struct {
 	Theme string `protobuf:"bytes,3,opt,name=theme,proto3" json:"theme,omitempty"`
 	// Whether the official client should save metadata from future media uploads.
 	SaveMediaMetadata bool `protobuf:"varint,4,opt,name=save_media_metadata,json=saveMediaMetadata,proto3" json:"save_media_metadata,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The cover image URL of the user's profile page.
+	CoverUrl      string `protobuf:"bytes,5,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GeneralUserSetting) Reset() {
@@ -343,6 +345,13 @@ func (x *GeneralUserSetting) GetSaveMediaMetadata() bool {
 		return x.SaveMediaMetadata
 	}
 	return false
+}
+
+func (x *GeneralUserSetting) GetCoverUrl() string {
+	if x != nil {
+		return x.CoverUrl
+	}
+	return ""
 }
 
 type EditorUserSetting struct {
@@ -1172,12 +1181,13 @@ const file_store_user_setting_proto_rawDesc = "" +
 	"\x04TAGS\x10\x06\x12\n" +
 	"\n" +
 	"\x06EDITOR\x10\aB\a\n" +
-	"\x05value\"\x9b\x01\n" +
+	"\x05value\"\xb8\x01\n" +
 	"\x12GeneralUserSetting\x12\x16\n" +
 	"\x06locale\x18\x01 \x01(\tR\x06locale\x12'\n" +
 	"\x0fmemo_visibility\x18\x02 \x01(\tR\x0ememoVisibility\x12\x14\n" +
 	"\x05theme\x18\x03 \x01(\tR\x05theme\x12.\n" +
-	"\x13save_media_metadata\x18\x04 \x01(\bR\x11saveMediaMetadata\"4\n" +
+	"\x13save_media_metadata\x18\x04 \x01(\bR\x11saveMediaMetadata\x12\x1b\n" +
+	"\tcover_url\x18\x05 \x01(\tR\bcoverUrl\"4\n" +
 	"\x11EditorUserSetting\x12\x1f\n" +
 	"\vsource_mode\x18\x01 \x01(\bR\n" +
 	"sourceMode\"s\n" +

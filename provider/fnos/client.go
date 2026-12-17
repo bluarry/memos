@@ -269,36 +269,3 @@ func Open(ctx context.Context, data, subject, ref string) (io.ReadCloser, error)
 	}
 	return resp.Body, nil
 }
-
-// UploadPathPath stores the optional relative upload subdirectory. It is a
-// separate file so a failed path update never disturbs the gateway address.
-func UploadPathPath(data string) string { return filepath.Join(data, "fnos-upload-path") }
-
-// ReadUploadPath returns the saved upload subdirectory, or "" for the gateway
-// default. An invalid saved value degrades to the default instead of failing
-// uploads.
-func ReadUploadPath(data string) string {
-	raw, err := os.ReadFile(UploadPathPath(data))
-	if err != nil {
-		return ""
-	}
-	return NormalizeUploadPath(string(raw))
-}
-
-// NormalizeUploadPath trims a slash-separated relative path and rejects empty
-// segments, "..", absolute paths and Windows separators.
-func NormalizeUploadPath(raw string) string {
-	path := strings.Trim(strings.TrimSpace(raw), "/")
-	if path == "" || len(path) > 190 || strings.Contains(path, "\\") {
-		return ""
-	}
-	if !filepath.IsLocal(filepath.FromSlash(path)) {
-		return ""
-	}
-	for _, segment := range strings.Split(path, "/") {
-		if segment == "" || segment == "." || segment == ".." {
-			return ""
-		}
-	}
-	return path
-}

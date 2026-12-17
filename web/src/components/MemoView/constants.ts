@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export const MEMO_CARD_BASE_CLASSES =
-  "relative group flex flex-col justify-start items-start bg-mu-surface w-full px-4 py-3 mb-2 gap-2 text-mu-text rounded-mu-lg border border-mu-line/70 transition-colors";
+  "relative group flex flex-col justify-start items-start bg-mu-surface w-full px-4 py-4 mb-3 gap-2 text-mu-text rounded-mu-lg border border-mu-line/60 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors";
 
 /**
  * A memo's timestamp as a control, on the card header and in the editor: one line of muted

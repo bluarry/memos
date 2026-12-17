@@ -195,7 +195,7 @@ album 1 first 4 members:
 
 ### 7.4 打包
 
-`dist/FnosPhotoGateway.fpk` 已用 `fnpack 1.3.4 --nosign` 打出，10,265,416 字节，SHA-256 `27E70A761EA17E2E845042FDADB1E5E1C6CBBC76A1CFB2B16577AA08F1CAA268`（含上传子目录、上传对象直链与永久链接）。`build.ps1` 在本机因 esbuild 把摘要写到 stderr、脚本顶部 `$ErrorActionPreference = "Stop"` 而中断；本次按脚本同样的步骤手工完成 go build + esbuild + 暂存 + fnpack，产物一致。升级安装需要在飞牛应用中心手动选择该包，未在正式机执行。
+`dist/FnosPhotoGateway.fpk` 用 `fnpack 1.3.4 --nosign` 打包。fnpack 每次构建都会内嵌时间戳，所以 FPK 整体哈希与大小逐次不同，不能当内容指纹；包内 `app/gateway` 才是稳定指纹：Linux amd64 二进制 SHA-256 `1C0C7266719E36844B2B6BF89AEFCDE9485EB939FC3A0D471D60EA27C4D9A303`（`-buildvcs=false -trimpath` 可复现，两次构建一致）。包内版本 `0.3.0`、`privilege` 为 `run-as: root`。`build.ps1` 在本机因 esbuild 把摘要写到 stderr、脚本顶部 `$ErrorActionPreference = "Stop"` 而中断；本次按脚本同样的步骤手工完成 go build + esbuild + 暂存 + fnpack，产物一致。升级安装需要在飞牛应用中心手动选择该包，未在正式机执行。
 
 ### 7.5 Memos 侧
 
@@ -204,12 +204,12 @@ Memos 不再只是「消费网关的相册接口」，而是把网关恢复成�
 | 改动 | 位置 |
 | --- | --- |
 | `StorageType` 新增 `STORAGE_TYPE_FNOS`（存储实例枚举与实例服务枚举各一处），实例存储里出现 `fnos` 实例 | `proto/store/instance_setting.proto`、`proto/api/instance_service.proto`、`store/storage.go` |
-| 上传改按默认存储分派：`fnosStorage(setting)` 命中 FNOS 才走网关，Local/Database/S3 不再被环境变量顶掉；文件名长度与 64 MiB 上限随之提前校验。上传可带实例级子目录（`fnos-upload-path`），网关在用户上传根下校验并落盘 | `server/api/attachment_service.go`、`attachment_upload.go`、`attachment_service_fnos.go`、`provider/fnos/client.go`、`server/fileserver/fnos_config.go` |
+| 上传改按默认存储分派：`fnosStorage(setting)` 命中 FNOS 才走网关，Local/Database/S3 不再被环境变量顶掉；文件名长度与 64 MiB 上限随之提前校验。上传目的地完全由网关决定（用户在 FPK 界面选定的上传目录），Memos 不设定也不感知路径；网关侧保留可选的 `path` 参数供其他客户端使用 | `server/api/attachment_service.go`、`attachment_upload.go`、`attachment_service_fnos.go`、`provider/fnos/client.go`、`server/fileserver/fnos_config.go` |
 | 存储设置不再在网关模式下整体隐藏：四个选项并列，选中 fnOS NAS 时展示一体化面板（地址、账号关联、可写状态、相册来源） | `web/src/components/Settings/StorageSection.tsx`、`FnOSSection.tsx` |
-| 编辑器弹窗瘦身为纯选择器：去掉配对码、上传按钮、收录轮询与文件预览器；勾选后可选「As attachments」或「As external links」 | `web/src/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog.tsx`、`hooks/useFnOSGateway.ts` |
-| 新增 `POST /file/fnos/direct`：把选中项换成网关签名直链，前端写入 `![name](https://nas.example.test:18543/d/TOKEN)`；直链默认不设过期，`MEMOS_FNOS_DIRECT_BASE` 可覆盖浏览器侧来源 | `server/fileserver/fnos_gateway.go`、`InsertMenu.tsx`、`EditSession.tsx` |
+| 编辑器弹窗瘦身为纯选择器：去掉配对码、上传按钮、收录轮询与文件预览器；只显示一条「全部照片」时间线（按时间倒序，无相册/文件夹分类），勾选后可选「As attachments」或「As external links」 | `web/src/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog.tsx`、`hooks/useFnOSGateway.ts` |
+| 新增 `POST /file/fnos/direct`：把相册选中项或刚上传的附件换成网关签名直链，前端写入 `![name](https://nas.example.test:18543/d/TOKEN)`；`durable` 直链**不设过期**（`e=0`），`MEMOS_FNOS_DIRECT_BASE` 可覆盖浏览器侧来源。上传文件仍存在时按文件路径输出（不会在收录后主动改走索引）；若上传文件被相册去重删除，则凭索引中该路径记录的内容哈希指向去重后保留的可见照片 | `server/fileserver/fnos_gateway.go`、`InsertMenu.tsx`、`EditSession.tsx` |
 
-`capabilities` 仍返回 `albums=configured`，因此既有相册标签页、`album-photos`、`preview`、`resolve` 与 `/file/attachments/{uid}` 代理链路完全保持兼容；新增的 `albumsSource`、`library`、`direct`、`durableDirect` 只是附加字段。手工验证步骤见[飞牛相册联动 · Memos 侧手工验证手册](../process/fnos-memos-manual-verification.md)。
+`capabilities` 仍返回 `albums=configured`，因此既有 `albums`/`album-photos`、`library`、`preview`、`resolve` 与 `/file/attachments/{uid}` 代理链路完全保持兼容（选择器改用 `GET /file/fnos/library` 时间线，`/v1/albums` 等接口仍为其他客户端保留）；新增的 `albumsSource`、`library`、`direct`、`durableDirect` 只是附加字段。手工验证步骤见[飞牛相册联动 · Memos 侧手工验证手册](../process/fnos-memos-manual-verification.md)。
 
 ## 8. 风险与边界
 

@@ -5,6 +5,7 @@
 @import "@usememos/ui/tailwind.css";
 @import "./themes/default.css";
 @import "./themes/paper.css";
+@import "./themes/moments.css";
 
 /*
  * Rich text in the memo editor: everything outside its source mode, which shows the

@@ -156,6 +156,7 @@ describe("User menu panel", () => {
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent),
     ).toEqual([
+      "setting.preference.theme-moments",
       "setting.preference.theme-system",
       "setting.preference.theme-light",
       "setting.preference.theme-dark",

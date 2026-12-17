@@ -1,5 +1,6 @@
 {
   "feed": {
+    "explore-subtitle": "Everyone's moments, newest first",
     "saved-version": "저장된 버전",
     "latest-version": "최신 버전",
     "like": "좋아요",
@@ -10,6 +11,15 @@
     "empty": "아직 저장한 메모가 없습니다"
   },
   "fnos": {
+    "title": "fnOS NAS",
+    "timeline": "All photos, newest first",    "error-code-invalid": "The pairing code is invalid or expired, or the gateway rejected the application key. Generate a new code in the fnOS gateway app and enter it within 3 minutes; also check the gateway key saved in MEMOS_FNOS_GATEWAY_HTTP_KEY.",
+    "error-address-missing": "The fnOS gateway address is not saved yet. Save it in Settings → Storage → fnOS NAS first.",
+    "error-unreachable": "Cannot reach the fnOS gateway. Check the saved gateway address, the key and the network, then retry.",
+    "error-forbidden": "The fnOS gateway refused the request: the account is not linked or access was revoked.",
+    "error-not-found": "The fnOS gateway does not have that resource. Refresh and try again.",
+    "error-too-large": "The file exceeds the fnOS gateway limit (64 MiB).",
+    "error-busy": "The fnOS gateway is busy. Wait a moment and try again.",
+    "error-item": "Some selected items could not be added. They may have been removed or access was revoked.",
     "upload-link": "Upload and insert link",
     "account": "fnOS account",
     "account-linked": "Linked to your fnOS account",
@@ -27,11 +37,8 @@
     "mode-attachments": "As attachments",
     "mode-links": "As external links",
     "link-hint": "The picture stays on fnOS. Anyone who can open this memo can load the link.",
-    "mine": "내 앨범",
-    "shared": "공유받은 앨범",
     "preview": "미리보기만",
     "unavailable": "소스를 사용할 수 없거나 접근 권한이 없습니다",
-    "directories": "승인된 폴더",
     "pair": "fnOS 게이트웨이 연결 코드"},
   "about": {
     "documents": "문서",
@@ -590,7 +597,8 @@
       "theme-system-short": "시스템",
       "theme-light": "라이트",
       "theme-dark": "다크",
-      "theme-paper": "페이퍼"
+      "theme-paper": "페이퍼",
+      "theme-moments": "Moments"
     },
     "editor": {
       "label": "편집기",
@@ -790,8 +798,10 @@
       "provider-id-placeholder": "예: github, okta-corp"
     },
     "storage": {
-      "fnos-upload-path": "Upload directory",
-      "fnos-upload-path-description": "Optional subdirectory of each user's gateway upload folder, for example memos/2026. Empty uses the folder chosen in the gateway app.",
+      "fnos-gateway-url": "fnOS Gateway URL",
+      "fnos-https-url": "fnOS HTTPS URL",
+      "fnos-not-configured": "The fnOS gateway has no saved address yet. Select fnOS NAS below, enter the gateway URL and save it before choosing photos or uploading.",
+      "fnos-not-default": "fnOS NAS is configured but is not the default storage, so new uploads do not go to the gateway.",
       "fnos-description": "Keep new attachments on the fnOS gateway and reference fnOS albums directly.",
       "fnos-note-source": "Images and folders are read through the fnOS gateway; Memos stores only metadata and references.",
       "fnos-note-pairing": "Each user links their own fnOS account in this section before uploading or picking photos.",

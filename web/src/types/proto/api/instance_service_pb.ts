@@ -880,7 +880,7 @@ export type InstanceSetting_AIProviderConfig = Message<"memos.api.InstanceSettin
   /**
    * The base URL of the provider API. Empty selects the type's default endpoint; a value equal to the default is
    * stored as empty. Required for the *_COMPATIBLE types.
-   *
+   * 
    * An address without a path takes the path of the type's default endpoint, so http://host:11434 is stored as
    * http://host:11434/v1 for OLLAMA. A trailing /v1 is dropped for the Anthropic types, whose API adds it.
    * An endpoint with a query or fragment is refused.
@@ -1701,7 +1701,7 @@ export const InstanceService: GenService<{
   /**
    * UpdateInstanceSetting replaces an instance setting. Admin only. Fields declarative configuration manages cannot be
    * changed. Empty write-only credentials keep the stored values.
-   *
+   * 
    * Saving the AI setting lists the models of each provider that is new or whose type, endpoint or key changed. A
    * rejected key, an unreachable or redirecting endpoint, or no answer in time refuses the save with a
    * google.rpc.ErrorInfo in the "memos.api" domain: AI_PROVIDER_AUTH_FAILED or AI_PROVIDER_REDIRECTED with

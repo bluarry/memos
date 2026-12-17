@@ -6143,6 +6143,9 @@ components:
                     description: |-
                         Optional. Whether the official client should save metadata from future
                          media uploads.
+                coverUrl:
+                    type: string
+                    description: Optional. The cover image URL of the user's profile page.
             description: GeneralSetting holds general user preferences.
         UserSetting_TagMetadata:
             type: object

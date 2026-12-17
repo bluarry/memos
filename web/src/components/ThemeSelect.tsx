@@ -1,5 +1,5 @@
 import { Select } from "@usememos/ui";
-import { Monitor, Moon, Palette, Sun } from "lucide-react";
+import { MessageCircleIcon, Monitor, Moon, Palette, Sun } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslate } from "@/utils/i18n";
 import { loadTheme, THEME_OPTIONS } from "@/utils/theme";
@@ -12,6 +12,7 @@ interface ThemeSelectProps {
 }
 
 const THEME_ICONS: Record<string, ReactElement> = {
+  moments: <MessageCircleIcon className="mu-icon" />,
   system: <Monitor className="mu-icon" />,
   default: <Sun className="mu-icon" />,
   "default-dark": <Moon className="mu-icon" />,
@@ -20,7 +21,7 @@ const THEME_ICONS: Record<string, ReactElement> = {
 
 const ThemeSelect = ({ value, onValueChange, className, compact = false }: ThemeSelectProps = {}) => {
   const t = useTranslate();
-  const currentTheme = value || "system";
+  const currentTheme = value || "moments";
   const options = THEME_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }));
   const triggerLabel =
     currentTheme === "system" ? t("setting.preference.theme-system-short") : options.find((option) => option.value === currentTheme)?.label;

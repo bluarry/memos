@@ -520,6 +520,9 @@ message UserSetting {
     // Optional. Whether the official client should save metadata from future
     // media uploads.
     bool save_media_metadata = 4 [(google.api.field_behavior) = OPTIONAL];
+
+    // Optional. The cover image URL of the user's profile page.
+    string cover_url = 5 [(google.api.field_behavior) = OPTIONAL];
   }
 
   // WebhooksSetting holds a user's webhooks.

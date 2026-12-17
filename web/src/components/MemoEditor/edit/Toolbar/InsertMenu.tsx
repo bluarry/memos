@@ -142,7 +142,7 @@ const InsertMenu = (props: InsertMenuProps) => {
   const insertItems = [
     { key: "attachment", label: t("editor.insert-menu.add-attachment"), icon: PaperclipIcon, onClick: handleAttachmentUploadClick },
     { key: "inline-image", label: t("editor.insert-menu.insert-image"), icon: ImageIcon, onClick: handleInlineImageUploadClick },
-    ...(fnosAvailable ? [{ key: "fnos", label: "fnOS NAS", icon: HardDriveIcon, onClick: () => setFnOSDialogOpen(true) }] : []),
+    ...(fnosAvailable ? [{ key: "fnos", label: t("fnos.title"), icon: HardDriveIcon, onClick: () => setFnOSDialogOpen(true) }] : []),
     ...(props.onDrawingClick
       ? [{ key: "drawing", label: t("editor.insert-menu.drawing"), icon: PaletteIcon, onClick: props.onDrawingClick }]
       : []),

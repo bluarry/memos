@@ -1,16 +1,14 @@
 import { fromJson } from "@bufbuild/protobuf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";
+import type { Translations } from "@/utils/i18n";
 import useCurrentUser from "./useCurrentUser";
 import { fnosFetch } from "./useFnOSPhotos";
 
-export type PhotoScope = "mine" | "shared" | "directories";
 export interface GatewayItem {
   name: string;
   ref: string;
   variant?: "original" | "preview";
-  add?: boolean;
-  supported?: boolean;
 }
 export interface FnOSCapabilities {
   bound: boolean;
@@ -29,12 +27,46 @@ interface Page {
 
 async function request(path: string, init?: RequestInit) {
   const response = await fnosFetch(path, init);
-  if (!response.ok) throw new Error("fnOS gateway unavailable", { cause: response.status });
+  if (!response.ok) {
+    // Keep the server's public message so the UI can tell an expired pairing
+    // code from an unreachable gateway or a missing saved address.
+    let message = "";
+    try {
+      const body = (await response.json()) as { message?: unknown };
+      if (typeof body?.message === "string") message = body.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new Error(message || "fnOS gateway unavailable", { cause: response.status });
+  }
   return response;
 }
 
-const photoParams = (dir: string, item: GatewayItem) =>
-  new URLSearchParams({ [item.variant ? "album" : "dir"]: dir, name: item.name, ref: item.ref });
+// fnosErrorKey maps a gateway failure onto something actionable: a pairing code
+// that is invalid or expired, an address that was never saved, an unreachable
+// gateway, or access that was revoked each need a different next step.
+export function fnosErrorKey(error: unknown, context: "bind" | "request" = "request"): Translations {
+  const status = error instanceof Error ? error.cause : undefined;
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  if (context === "bind" && (status === 400 || status === 403 || status === 409)) {
+    return "fnos.error-code-invalid";
+  }
+  if (status === 503 && message.includes("not saved")) return "fnos.error-address-missing";
+  switch (status) {
+    case 403:
+      return "fnos.error-forbidden";
+    case 404:
+      return "fnos.error-not-found";
+    case 413:
+      return "fnos.error-too-large";
+    case 429:
+      return "fnos.error-busy";
+    case 503:
+      return "fnos.error-unreachable";
+    default:
+      return "common.error-occurred";
+  }
+}
 
 // Capabilities belong to the signed-in user: bound/writable describe that
 // user's fnOS account, not the instance.
@@ -72,68 +104,53 @@ export function useFnOSBinding() {
   return { bind, unbind };
 }
 
+// The picker lists every visible image of this fnOS user as one timeline,
+// newest first. Albums and folders stay available from the gateway API for
+// other clients, but the picker does not split by them.
+export function useFnOSLibrary(offset: number) {
+  const user = useCurrentUser();
+  const capabilities = useFnOSCapabilities();
+  const bound = !!capabilities.data?.bound;
+  const library = useQuery({
+    queryKey: ["fnos", user?.name, "gateway", "library", offset],
+    gcTime: 0,
+    retry: false,
+    enabled: bound,
+    queryFn: async ({ signal }): Promise<Page> =>
+      (await request("library?" + new URLSearchParams({ offset: String(offset) }), { signal })).json(),
+  });
+  return { capabilities, library, bound };
+}
+
+const photoParams = (item: GatewayItem) => new URLSearchParams({ name: item.name, ref: item.ref });
+
+export function useFnOSPreview(item: GatewayItem) {
+  const user = useCurrentUser();
+  return useQuery({
+    queryKey: ["fnos", user?.name, "gateway", item.name, item.ref],
+    gcTime: 0,
+    retry: (count, error) => count < 2 && error instanceof Error && (error.cause === 429 || error.cause === 503),
+    retryDelay: (attempt) => 300 * (attempt + 1),
+    queryFn: async ({ signal }) => (await request("preview?" + photoParams(item), { signal })).blob(),
+  });
+}
+
 // A direct link keeps the picture on fnOS: the memo stores the URL and the
 // gateway serves the bytes under its own signature. Durable links carry no
 // expiry so a saved memo keeps showing the image.
-export async function referenceFnOSDirect(dir: string, item: GatewayItem) {
-  const query = new URLSearchParams({ [item.variant ? "album" : "dir"]: dir, name: item.name, ref: item.ref });
-  const response = await request("direct?" + query, { method: "POST", body: JSON.stringify({ ref: item.ref, durable: true }) });
+export async function referenceFnOSDirect(item: GatewayItem) {
+  const response = await request("direct", { method: "POST", body: JSON.stringify({ ref: item.ref, durable: true }) });
   return (await response.json()) as { url: string; expiresAt: number };
 }
 
-// The same link for a file this user just uploaded: the gateway serves the
-// stored file until the photos index picks it up, then follows the index.
+// The same link for a file this user just uploaded: the gateway serves that
+// stored file. Uploaded files never switch to a photos-index record.
 export async function referenceFnOSAttachmentDirect(attachment: string) {
   const response = await request("direct", { method: "POST", body: JSON.stringify({ attachment, durable: true }) });
   return (await response.json()) as { url: string; expiresAt: number };
 }
 
-export function useFnOSGateway(directory: string, offset: number, selectedScope?: PhotoScope) {
-  const user = useCurrentUser();
-  const key = ["fnos", user?.name, "gateway"];
-  const common = { gcTime: 0, retry: false };
-  const capabilities = useFnOSCapabilities();
-  const configured = capabilities.data?.albums === "configured";
-  const scope = selectedScope ?? (configured ? "mine" : "directories");
-  const enabled = !!capabilities.data?.bound;
-  const folders = useQuery({
-    ...common,
-    enabled: enabled && !directory,
-    queryKey: [...key, "folders", scope, directory ? 0 : offset],
-    queryFn: async ({ signal }): Promise<Page> => {
-      if (scope === "directories") return { items: await (await request("directories", { signal })).json(), next: 0 };
-      return (await request("albums?" + new URLSearchParams({ scope, offset: String(offset) }), { signal })).json();
-    },
-  });
-  const photos = useQuery({
-    ...common,
-    enabled: !!directory && enabled,
-    queryKey: [...key, "photos", scope, directory, offset],
-    queryFn: async ({ signal }): Promise<Page> => {
-      const album = scope !== "directories";
-      return (
-        await request(
-          (album ? "album-photos?" : "photos?") + new URLSearchParams({ [album ? "album" : "dir"]: directory, offset: String(offset) }),
-          { signal },
-        )
-      ).json();
-    },
-  });
-  return { capabilities, folders, photos, scope, configured };
-}
-
-export function useFnOSPreview(dir: string, item: GatewayItem) {
-  const user = useCurrentUser();
-  return useQuery({
-    queryKey: ["fnos", user?.name, "gateway", dir, item.name, item.ref],
-    gcTime: 0,
-    retry: (count, error) => count < 2 && error instanceof Error && (error.cause === 429 || error.cause === 503),
-    retryDelay: (attempt) => 300 * (attempt + 1),
-    queryFn: async ({ signal }) => (await request("preview?" + photoParams(dir, item), { signal })).blob(),
-  });
-}
-
-export async function referenceFnOSPhoto(dir: string, item: GatewayItem) {
-  const resp = await request("resolve?" + photoParams(dir, item), { method: "POST" });
+export async function referenceFnOSPhoto(item: GatewayItem) {
+  const resp = await request("resolve?" + photoParams(item), { method: "POST" });
   return fromJson(AttachmentSchema, await resp.json());
 }

@@ -5,13 +5,13 @@ import type { Translations } from "@/utils/i18n";
 // ============================================================================
 
 /** The saved preference: the account setting `theme` and localStorage keep these values. */
-const VALID_THEMES = ["system", "default", "default-dark", "paper"] as const;
+const VALID_THEMES = ["system", "moments", "default", "default-dark", "paper"] as const;
 
 export type Theme = (typeof VALID_THEMES)[number];
 export type ResolvedTheme = Exclude<Theme, "system">;
 
 /** The `data-theme` value on <html>: `light` and `dark` are @usememos/ui's themes, `paper` is memos' own. */
-export type Appearance = "light" | "dark" | "paper";
+export type Appearance = "light" | "dark" | "paper" | "moments";
 
 export interface ThemeOption {
   value: string;
@@ -19,8 +19,10 @@ export interface ThemeOption {
 }
 
 const STORAGE_KEY = "memos-theme";
+const THEME_MIGRATION_KEY = "memos-theme-moments-default";
 
 const APPEARANCES: Record<ResolvedTheme, Appearance> = {
+  moments: "moments",
   default: "light",
   "default-dark": "dark",
   paper: "paper",
@@ -31,9 +33,11 @@ const THEME_COLORS: Record<Appearance, string> = {
   light: "#faf9f5",
   dark: "#0f0f0f",
   paper: "#f5ede4",
+  moments: "#ededed",
 };
 
 export const THEME_OPTIONS: ThemeOption[] = [
+  { value: "moments", labelKey: "setting.preference.theme-moments" },
   { value: "system", labelKey: "setting.preference.theme-system" },
   { value: "default", labelKey: "setting.preference.theme-light" },
   { value: "default-dark", labelKey: "setting.preference.theme-dark" },
@@ -49,7 +53,7 @@ export const THEME_OPTIONS: ThemeOption[] = [
  * Falls back to "default" (Light) for unknown values.
  */
 const validateTheme = (theme: string): Theme => {
-  return VALID_THEMES.includes(theme as Theme) ? (theme as Theme) : "default";
+  return VALID_THEMES.includes(theme as Theme) ? (theme as Theme) : "moments";
 };
 
 /**
@@ -95,6 +99,22 @@ const getStoredTheme = (): Theme | null => {
 };
 
 /**
+ * The old default preference stored "system", which turned the whole app dark on
+ * dark operating systems. On the first boot after the Moments theme ships, move a
+ * stored "system" to the new light Moments default. A later explicit choice of
+ * "system" is stored and honoured as before.
+ */
+const migrateDefaultTheme = (): void => {
+  try {
+    if (localStorage.getItem(THEME_MIGRATION_KEY)) return;
+    if (localStorage.getItem(STORAGE_KEY) === "system") localStorage.removeItem(STORAGE_KEY);
+    localStorage.setItem(THEME_MIGRATION_KEY, "1");
+  } catch {
+    // localStorage might not be available.
+  }
+};
+
+/**
  * Safely stores the theme to localStorage.
  */
 const setStoredTheme = (theme: Theme): void => {
@@ -114,7 +134,7 @@ const setStoredTheme = (theme: Theme): void => {
  * Priority: localStorage -> system preference
  */
 export const getInitialTheme = (): Theme => {
-  return getStoredTheme() ?? "system";
+  return getStoredTheme() ?? "moments";
 };
 
 /**
@@ -136,8 +156,8 @@ export const getThemeWithFallback = (userTheme?: string): Theme => {
     return stored;
   }
 
-  // Priority 3: System preference
-  return "system";
+  // Priority 3: the app default is the light Moments theme.
+  return "moments";
 };
 
 // ============================================================================
@@ -212,6 +232,7 @@ export const loadTheme = (themeName: string): void => {
  * Uses only localStorage and system preference (no user settings yet).
  */
 export const applyThemeEarly = (): void => {
+  migrateDefaultTheme();
   const theme = getInitialTheme();
   loadTheme(theme);
 };

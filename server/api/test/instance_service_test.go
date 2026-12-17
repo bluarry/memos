@@ -1314,6 +1314,11 @@ func TestUpdateInstanceSettingValidatesStorages(t *testing.T) {
 
 	archive.GetS3Config().Region = "us-east-1"
 	require.NoError(t, update([]*apipb.InstanceSetting_Storage{local, archive}, "local"))
+
+	// The fnOS gateway is a first-class storage: it needs no extra config and
+	// can be saved as the default.
+	fnos := &apipb.InstanceSetting_Storage{Id: "fnos", Type: apipb.InstanceSetting_FNOS}
+	require.NoError(t, update([]*apipb.InstanceSetting_Storage{local, fnos}, "fnos"))
 }
 
 func TestConfigurationStateIsNotExposed(t *testing.T) {

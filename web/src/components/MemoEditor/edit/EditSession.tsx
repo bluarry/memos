@@ -366,7 +366,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
           // A card that is the frame already supplies the background, border and padding; a session floating over the page in
           // focus mode always brings its own. The bottom is 16px like the sides: the toolbar's
           // hard edge needs more room than the text's soft top.
-          (!frameless || isFocusMode) && "relative bg-mu-surface px-4 pt-3 pb-4 rounded-mu-lg border border-mu-line/70",
+          (!frameless || isFocusMode) && "relative bg-mu-surface px-4 pt-3 pb-4 rounded-mu-lg border border-mu-line/60 shadow-[0_1px_3px_rgba(0,0,0,0.05)]",
           isFocusMode && cn(FOCUS_MODE_STYLES.container.base, FOCUS_MODE_STYLES.container.spacing),
           !isFocusMode && className,
         )}

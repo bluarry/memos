@@ -1,5 +1,5 @@
 import { Button, Tooltip } from "@usememos/ui";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, Maximize2Icon } from "lucide-react";
 import { type FC, useId } from "react";
 import { type Location, Visibility } from "@/types/proto/api/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -34,6 +34,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
   const blockedReason = useEditorSelector((s) => validationService.canSave(s).reason);
   const blockedReasonDetail = useEditorSelector((s) => validationService.canSave(s).detail);
   const isSaving = useEditorSelector((s) => s.ui.isLoading.saving);
+  const isFocusMode = useEditorSelector((s) => s.ui.isFocusMode);
   const drawingSaveError = useEditorSelector((s) => s.drawingSaveError);
   const isUploading = useEditorSelector((s) => s.ui.isLoading.uploading);
   const location = useEditorSelector((s) => s.metadata.location);
@@ -130,6 +131,22 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
       </div>
 
       <div className="flex shrink-0 flex-row items-center justify-end gap-1">
+        {viewToggles && !isFocusMode && (
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("editor.focus-mode")}
+                  onClick={viewToggles.onToggleFocusMode}
+                  icon={<Maximize2Icon />}
+                />
+              }
+            />
+            <Tooltip.Popup>{t("editor.focus-mode")}</Tooltip.Popup>
+          </Tooltip.Root>
+        )}
         {onCancel && (
           <Button variant="ghost" onClick={onCancel} disabled={isSaving}>
             {t("common.cancel")}

@@ -110,7 +110,10 @@ func storageSetting(defaultID string, storages ...*storepb.Storage) *storepb.Ins
 
 func TestValidateStorage(t *testing.T) {
 	local := &storepb.Storage{Id: "local", Type: storepb.StorageType_STORAGE_TYPE_LOCAL}
+	fnos := &storepb.Storage{Id: "fnos", Type: storepb.StorageType_STORAGE_TYPE_FNOS}
 	require.NoError(t, Validate(storageSetting("main", s3Storage("main"), local)))
+	require.NoError(t, Validate(storageSetting("fnos", fnos, local)))
+	require.NoError(t, Validate(storageSetting("local", local, fnos)))
 	require.ErrorContains(t, Validate(storageSetting("mian", s3Storage("main"))), `default storage "mian" is not configured`)
 	require.ErrorContains(t, Validate(storageSetting("main", s3Storage("main"), s3Storage("main"))), "duplicated")
 	require.ErrorContains(t, Validate(storageSetting("main", s3Storage(""))), "storages[0].id is required")

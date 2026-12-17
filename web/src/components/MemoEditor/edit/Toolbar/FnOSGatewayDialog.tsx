@@ -1,13 +1,14 @@
 import { Button, Dialog, Spinner } from "@usememos/ui";
-import { CheckIcon, FolderIcon, ImageOffIcon, UploadIcon } from "lucide-react";
+import { CheckIcon, ImageOffIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import {
+  fnosErrorKey,
   type GatewayItem,
-  type PhotoScope,
   referenceFnOSAttachmentDirect,
   referenceFnOSDirect,
   referenceFnOSPhoto,
-  useFnOSGateway,
+  useFnOSLibrary,
   useFnOSPreview,
 } from "@/hooks/useFnOSGateway";
 import { useReachability } from "@/hooks/useReachability";
@@ -17,9 +18,9 @@ import type { Attachment } from "@/types/proto/api/attachment_service_pb";
 import { useTranslate } from "@/utils/i18n";
 import { uploadService } from "../services/uploadService";
 
-function Preview({ dir, item }: { dir: string; item: GatewayItem }) {
+function Preview({ item }: { item: GatewayItem }) {
   const t = useTranslate();
-  const preview = useFnOSPreview(dir, item);
+  const preview = useFnOSPreview(item);
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const target = image.current;
@@ -43,10 +44,11 @@ function Preview({ dir, item }: { dir: string; item: GatewayItem }) {
 }
 
 /**
- * Pure picker for the fnOS gateway: choose existing images from albums, the
- * shared list or authorized folders, then insert them either as attachments or
- * as external links that keep the picture on fnOS. Uploads no longer happen
- * here — the normal attachment upload follows the instance's default storage.
+ * Pure picker for the fnOS gateway: every visible image in one timeline,
+ * newest first. There are no album or folder tabs; the user selects images and
+ * inserts them either as attachments or as external links that keep the
+ * picture on fnOS. Uploads no longer happen here — the normal attachment upload
+ * follows the instance's default storage.
  */
 export function FnOSGatewayDialog({
   onClose,
@@ -58,42 +60,31 @@ export function FnOSGatewayDialog({
   onInsertLinks: (links: { name: string; url: string }[]) => void;
 }) {
   const t = useTranslate();
-  const labels = {
-    mine: t("fnos.mine"),
-    shared: t("fnos.shared"),
-    directories: t("fnos.directories"),
-  };
   const online = useReachability() === "online";
-  const [folder, setFolder] = useState<GatewayItem>();
   const [pages, setPages] = useState([0]);
   const [chosen, setChosen] = useState<GatewayItem[]>([]);
   const [mode, setMode] = useState<"attachments" | "links">("attachments");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
-  const [selectedScope, setScope] = useState<PhotoScope>();
-  const { capabilities, folders, photos, scope, configured } = useFnOSGateway(folder?.ref ?? "", pages.at(-1) ?? 0, selectedScope);
-  const bound = capabilities.data?.bound;
+  const { capabilities, library, bound } = useFnOSLibrary(pages.at(-1) ?? 0);
   const pending = busy || uploading;
   const canLink = capabilities.data?.direct === true;
-  const error = () => showErrorToast(`fnOS · ${t("common.error-occurred")}`);
-  const reset = () => {
-    setFolder(undefined);
-    setPages([0]);
-    setChosen([]);
-  };
+  const error = (cause?: unknown) => showErrorToast(`fnOS · ${t(cause ? fnosErrorKey(cause) : "fnos.error-item")}`);
   const confirm = async () => {
-    if (!folder) return;
+    if (!chosen.length) return;
     setBusy(true);
     const failed: GatewayItem[] = [];
+    let failure: unknown;
     try {
       if (mode === "links") {
         const links: { name: string; url: string }[] = [];
         for (const item of chosen) {
           try {
-            const link = await referenceFnOSDirect(folder.ref, item);
+            const link = await referenceFnOSDirect(item);
             links.push({ name: item.name, url: link.url });
-          } catch {
+          } catch (cause) {
+            failure = cause;
             failed.push(item);
           }
         }
@@ -102,8 +93,9 @@ export function FnOSGatewayDialog({
         const added: Attachment[] = [];
         for (const item of chosen) {
           try {
-            added.push(await referenceFnOSPhoto(folder.ref, item));
-          } catch {
+            added.push(await referenceFnOSPhoto(item));
+          } catch (cause) {
+            failure = cause;
             failed.push(item);
           }
         }
@@ -112,47 +104,53 @@ export function FnOSGatewayDialog({
     } finally {
       setBusy(false);
       setChosen(failed);
-      if (failed.length) error();
+      if (failed.length) error(failure);
       else onClose();
     }
   };
-  // Uploading from the device keeps the same outcome as picking an indexed
-  // photo: the file lands in the gateway upload folder and the memo embeds the
-  // gateway's own link. Once the photos app indexes the file, that link follows
-  // the indexed source instead of the raw path.
+  // Uploading from the device: the file lands in the gateway upload folder and
+  // the memo embeds the gateway's link to that file. The link stays on the
+  // uploaded file; it never switches to a photos-index record.
   const uploadAndLink = async (files: File[]) => {
     if (!files.length) return;
     setUploading(true);
     const links: { name: string; url: string }[] = [];
     let failed = 0;
+    let failure: unknown;
     try {
       for (const file of files) {
         try {
           const attachment = await uploadService.uploadFile({ file, attachmentId: newResourceId(), previewUrl: "" });
           const link = await referenceFnOSAttachmentDirect(attachment.name);
           links.push({ name: file.name, url: link.url });
-        } catch {
+        } catch (cause) {
+          failure = cause;
           failed += 1;
         }
       }
       if (links.length) onInsertLinks(links);
-      if (failed) error();
+      if (failed) error(failure);
       else onClose();
     } finally {
       setUploading(false);
     }
   };
-  const listing = folder ? photos : folders;
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !pending && onClose()}>
-      <Dialog.Popup className="w-lg" closeLabel={t("common.close")}>
-        <Dialog.Title>fnOS NAS</Dialog.Title>
-        <Dialog.Description>{labels[scope]}</Dialog.Description>
+      <Dialog.Popup
+        style={{ "--mu-dialog-width": "min(80rem, 92vw)" } as CSSProperties}
+        closeLabel={t("common.close")}
+      >
+        <Dialog.Title>{t("fnos.title")}</Dialog.Title>
+        <Dialog.Description>{t("fnos.timeline")}</Dialog.Description>
         {capabilities.isLoading && <Spinner label={t("editor.blocks.loading")} />}
         {capabilities.isError && (
-          <Button variant="neutral" onClick={() => capabilities.refetch()}>
-            {t("common.retry")}
-          </Button>
+          <div role="alert" className="flex items-center gap-2">
+            <span className="mu-body">{t(fnosErrorKey(capabilities.error))}</span>
+            <Button variant="neutral" onClick={() => capabilities.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
         )}
         {bound === false && (
           <div className="grid gap-3">
@@ -166,88 +164,41 @@ export function FnOSGatewayDialog({
         )}
         {bound && (
           <>
-            {configured && !folder && (
-              <div className="flex flex-wrap gap-1">
-                {(["mine", "shared", "directories"] as const).map((tab) => (
-                  <Button
-                    key={tab}
-                    variant={tab === scope ? "primary" : "neutral"}
-                    disabled={pending}
-                    onClick={() => {
-                      reset();
-                      setScope(tab);
-                    }}
-                  >
-                    {labels[tab]}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-2">
-              {folder ? (
-                <Button variant="neutral" onClick={reset} disabled={pending}>
-                  ‹ {folder.name}
-                </Button>
-              ) : (
-                <span className="mu-caption text-mu-text-secondary">{capabilities.data?.writable ? t("fnos.writable-ready") : t("fnos.writable-missing")}</span>
-              )}
-            </div>
-            {listing.isLoading && <Spinner label={t("editor.blocks.loading")} />}
-            {listing.isError && (
-              <>
-                <p role="alert" className="mu-body">
-                  {t("fnos.unavailable")}
-                </p>
-                <Button variant="neutral" onClick={() => listing.refetch()}>
+            {library.isLoading && <Spinner label={t("editor.blocks.loading")} />}
+            {library.isError && (
+              <div role="alert" className="flex items-center gap-2">
+                <span className="mu-body">{t(fnosErrorKey(library.error))}</span>
+                <Button variant="neutral" onClick={() => library.refetch()}>
                   {t("common.retry")}
                 </Button>
-              </>
+              </div>
             )}
-            <div className="my-2 max-h-[45vh] overflow-y-auto">
-              {!folder ? (
-                <div className="grid gap-1">
-                  {folders.data?.items.map((item) => (
-                    <Button
+            <div className="my-2 max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+                {library.data?.items.map((item) => {
+                  const active = chosen.some((x) => x.ref === item.ref);
+                  return (
+                    <button
+                      type="button"
                       key={item.ref}
-                      icon={<FolderIcon />}
-                      variant="neutral"
-                      disabled={pending || item.supported === false}
-                      onClick={() => {
-                        setFolder(item);
-                        setPages([0]);
-                      }}
+                      className="mu-focus relative overflow-hidden rounded-mu-md border border-transparent"
+                      aria-pressed={active}
+                      disabled={pending}
+                      onClick={() => setChosen(active ? chosen.filter((x) => x.ref !== item.ref) : [...chosen, item])}
                     >
-                      {item.name} {item.supported === false && t("fnos.unavailable")}
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {photos.data?.items.map((item) => {
-                    const active = chosen.some((x) => x.ref === item.ref);
-                    return (
-                      <button
-                        type="button"
-                        key={item.ref}
-                        className="mu-focus relative overflow-hidden rounded-mu-md border border-transparent"
-                        aria-pressed={active}
-                        disabled={pending}
-                        onClick={() => setChosen(active ? chosen.filter((x) => x.ref !== item.ref) : [...chosen, item])}
-                      >
-                        <Preview dir={folder.ref} item={item} />
-                        {active && (
-                          <span className="absolute top-1 right-1 rounded-full bg-mu-surface p-1">
-                            <CheckIcon className="mu-icon" />
-                          </span>
-                        )}
-                        <span className="mu-caption block truncate">{item.name}</span>
-                        {item.variant === "preview" && <span className="mu-caption">{t("fnos.preview")}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {listing.data?.items.length === 0 && <p className="mu-body text-mu-text-secondary">{t("message.no-data")}</p>}
+                      <Preview item={item} />
+                      {active && (
+                        <span className="absolute top-1 right-1 rounded-full bg-mu-surface p-1">
+                          <CheckIcon className="mu-icon" />
+                        </span>
+                      )}
+                      <span className="mu-caption block truncate">{item.name}</span>
+                      {item.variant === "preview" && <span className="mu-caption">{t("fnos.preview")}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {library.data?.items.length === 0 && <p className="mu-body text-mu-text-secondary">{t("message.no-data")}</p>}
             </div>
             <Dialog.Footer>
               <div className="flex flex-wrap items-center gap-1">
@@ -285,25 +236,23 @@ export function FnOSGatewayDialog({
                   </>
                 )}
               </div>
-              {(folder || pages.length > 1 || !!listing.data?.next) && (
+              {(pages.length > 1 || !!library.data?.next) && (
                 <>
                   <Button variant="neutral" disabled={pending || pages.length <= 1} onClick={() => setPages(pages.slice(0, -1))}>
                     {t("common.previous")}
                   </Button>
                   <Button
                     variant="neutral"
-                    disabled={pending || !listing.data?.next}
-                    onClick={() => listing.data?.next && setPages([...pages, listing.data.next])}
+                    disabled={pending || !library.data?.next}
+                    onClick={() => library.data?.next && setPages([...pages, library.data.next])}
                   >
                     {t("common.next")}
                   </Button>
-                  {folder && (
-                    <Button variant="primary" disabled={pending || !online || !chosen.length} onClick={confirm}>
-                      {t("common.add")} ({chosen.length})
-                    </Button>
-                  )}
                 </>
               )}
+              <Button variant="primary" disabled={pending || !online || !chosen.length} onClick={confirm}>
+                {t("common.add")} ({chosen.length})
+              </Button>
               {busy && <Spinner label={t("editor.blocks.loading")} />}
             </Dialog.Footer>
             {mode === "links" && <p className="mu-caption text-mu-text-secondary">{t("fnos.link-hint")}</p>}

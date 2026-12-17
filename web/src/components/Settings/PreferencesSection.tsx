@@ -82,7 +82,7 @@ const PreferencesSection = () => {
     create(UserSetting_GeneralSettingSchema, {
       locale: "en",
       memoVisibility: "PRIVATE",
-      theme: "system",
+      theme: "moments",
       saveMediaMetadata: false,
     });
 

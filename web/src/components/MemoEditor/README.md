@@ -62,8 +62,9 @@ picker for posts and comments. Linking the fnOS account happens once, in **Setti
 never asks for a pairing code. Uploads are no longer part of it either: **plus → attachment** follows the instance's
 default storage, which can be the fnOS gateway.
 
-- **Select existing photos.** Browse albums, the shared list or an authorized folder, preview images and select
-  several. Albums and the whole library come from the fnOS photos index; a preview-only item stays a preview.
+- **Select existing photos.** One timeline of every visible image, newest first, with paging and previews;
+  no album or folder tabs. The timeline and the whole library come from the fnOS photos index; a preview-only item
+  stays a preview.
 - **Insert as attachments or external links.** *As attachments* registers an attachment reference per item, in
   selection order, without uploading the image again. *As external links* writes an image link to the memo body:
   the picture stays on fnOS and the browser loads it from the gateway. External links keep working across restarts
@@ -107,10 +108,10 @@ When text generation is configured, the `#` picker in new and existing top-level
 ### Presentation: in a card, inline, hosted
 
 - **In a card** (`frameless`): the card is the frame, so the session has no background, border or padding of its own outside focus mode. `MemoView` flips its body into the session by name and keeps its header, frame and reactions mounted.
-- **Inline** (Home, panels): the session brings its own frame. The 锛?menu offers focus mode, which expands it over the page; the exit button minimizes it back.
+- **Inline** (Home, panels): the session brings its own frame. The toolbar's maximize button and the + menu's full-screen item expand it over the whole viewport; the exit button minimizes it back.
 - **Hosted** (`onFocusModeExit`): a host presents the session full-screen and owns that frame (`contexts/GlobalMemoEditorContext.tsx`). It mounts straight into focus mode and exits by calling back to dismiss the host.
 
-Focus mode is a sheet narrower than the page (`max-w-3xl`): its header, text and footer share one left edge, and the text is set larger (`MEMO_FOCUS_EDITOR_THEME`). Its header row shows only the memo's time on the left, as `TimestampPopover`: the time control once the memo has one (an edit, or a new memo dated from the calendar), otherwise "Now" in the viewer's language. The button that leaves the frame is on the right.
+Focus mode fills the whole viewport (no max-width): its header, text and footer share one left edge, and the text is set larger (`MEMO_FOCUS_EDITOR_THEME`). Its header row shows only the memo's time on the left, as `TimestampPopover`: the time control once the memo has one (an edit, or a new memo dated from the calendar), otherwise "Now" in the viewer's language. The button that leaves the frame is on the right.
 
 The session's code is a chunk of its own, loaded when a memo is first edited or composed, and renders without suspending once loaded. A host that knows an editor is coming calls `preloadMemoEditing()`: the router loads it with the Home page for a signed-in user, so the composer renders with the page, and the comment section loads it while the pointer is on its button. Until it is loaded a new draft shows a still of the empty composer, the same frame, placeholder line and toolbar height, so nothing moves when the session takes its place.
 

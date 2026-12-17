@@ -111,6 +111,19 @@ func TestGeneralUserSettingSaveMediaMetadata(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.False(t, updated.GetGeneralSetting().GetSaveMediaMetadata())
+
+	updated, err = ts.Service.UpdateUserSetting(userCtx, &apipb.UpdateUserSettingRequest{
+		UserSetting: &apipb.UserSetting{
+			Name: settingName,
+			Value: &apipb.UserSetting_GeneralSetting_{
+				GeneralSetting: &apipb.UserSetting_GeneralSetting{CoverUrl: "data:image/jpeg;base64,cover"},
+			},
+		},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"cover_url"}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "data:image/jpeg;base64,cover", updated.GetGeneralSetting().GetCoverUrl())
+	require.Equal(t, "ja", updated.GetGeneralSetting().GetLocale())
 }
 
 func TestUserTagSettings(t *testing.T) {

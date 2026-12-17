@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FnOSGatewayDialog } from "@/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog";
+import { fnosErrorKey } from "@/hooks/useFnOSGateway";
 
 const request = vi.hoisted(() => vi.fn());
 const links = vi.fn();
@@ -13,27 +14,7 @@ vi.mock("@/utils/i18n", async (importOriginal) => ({
   useTranslate: () => (key: string) => key,
 }));
 
-test("distinguishes denied personal albums from shared albums and references a preview", async () => {
-  const add = vi.fn();
-  request.mockImplementation(async (path: string) => {
-    const url = new URL(path, "https://memos.example/");
-    switch (url.pathname) {
-      case "/capabilities":
-        return Response.json({ bound: true, writable: true, albums: "configured" });
-      case "/albums":
-        return url.searchParams.get("scope") === "mine"
-          ? new Response("", { status: 403 })
-          : Response.json({ items: [{ name: "Shared trip", ref: "album-a", supported: true }], next: 0 });
-      case "/album-photos":
-        return Response.json({ items: [{ name: "preview.png", ref: "photo1", variant: "preview" }], next: 0 });
-      case "/preview":
-        return new Response("preview");
-      case "/resolve":
-        return Response.json({ name: "attachments/test", filename: "preview.png", type: "image/png", size: "7" });
-      default:
-        throw new Error("Unexpected request");
-    }
-  });
+function stubObjectURL() {
   vi.stubGlobal(
     "URL",
     class extends URL {
@@ -41,6 +22,26 @@ test("distinguishes denied personal albums from shared albums and references a p
       static revokeObjectURL = vi.fn();
     },
   );
+}
+
+test("lists the whole library as one timeline and references a preview-only item", async () => {
+  const add = vi.fn();
+  request.mockImplementation(async (path: string) => {
+    const url = new URL(path, "https://memos.example/");
+    switch (url.pathname) {
+      case "/capabilities":
+        return Response.json({ bound: true, writable: true, albums: "configured" });
+      case "/library":
+        return Response.json({ items: [{ name: "preview.png", ref: "photo1", variant: "preview" }], next: 0 });
+      case "/preview":
+        return new Response("preview");
+      case "/resolve":
+        return Response.json({ name: "attachments/test", filename: "preview.png", type: "image/png", size: "7" });
+      default:
+        throw new Error("Unexpected request " + url.pathname);
+    }
+  });
+  stubObjectURL();
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
@@ -48,14 +49,13 @@ test("distinguishes denied personal albums from shared albums and references a p
     </QueryClientProvider>,
   );
   try {
-    await screen.findByText("fnos.unavailable");
-    expect(screen.queryByText("message.no-data")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "fnos.shared" }));
-    fireEvent.click(await screen.findByText("Shared trip"));
-    fireEvent.click(await screen.findByText("fnos.preview"));
+    await screen.findByText("fnos.preview");
+    expect(request.mock.calls.some(([path]) => String(path).startsWith("library?offset=0"))).toBe(true);
+    expect(request.mock.calls.some(([path]) => String(path).startsWith("albums"))).toBe(false);
+    fireEvent.click(screen.getByText("preview.png"));
     fireEvent.click(screen.getByText("common.add (1)"));
     await waitFor(() => expect(add).toHaveBeenCalledOnce());
-    expect(request.mock.calls.some(([path]) => path.startsWith("resolve?album=album-a&"))).toBe(true);
+    expect(request.mock.calls.some(([path]) => String(path).startsWith("resolve?name=preview.png&ref=photo1"))).toBe(true);
   } finally {
     view.unmount();
     client.clear();
@@ -71,9 +71,7 @@ test("uses existing gateway attachments in selection order without re-uploading 
     switch (url.pathname) {
       case "/capabilities":
         return Response.json({ bound: true, writable: true });
-      case "/directories":
-        return Response.json([{ ref: "folder", name: "Travel" }]);
-      case "/photos":
+      case "/library":
         return Response.json({
           items: [
             { ref: "a", name: "a.png" },
@@ -94,13 +92,7 @@ test("uses existing gateway attachments in selection order without re-uploading 
         throw new Error("unexpected operation");
     }
   });
-  vi.stubGlobal(
-    "URL",
-    class extends URL {
-      static createObjectURL = vi.fn(() => "blob:preview");
-      static revokeObjectURL = vi.fn();
-    },
-  );
+  stubObjectURL();
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
@@ -108,7 +100,6 @@ test("uses existing gateway attachments in selection order without re-uploading 
     </QueryClientProvider>,
   );
   try {
-    fireEvent.click(await screen.findByText("Travel"));
     fireEvent.click(await screen.findByText("b.png"));
     fireEvent.click(screen.getByText("a.png"));
     fireEvent.click(screen.getByText("common.add (2)"));
@@ -122,14 +113,13 @@ test("uses existing gateway attachments in selection order without re-uploading 
   }
 });
 
-test("shows unavailable fallback when a directory preview fails", async () => {  request.mockImplementation(async (path: string) => {
+test("shows unavailable fallback when a preview fails", async () => {
+  request.mockImplementation(async (path: string) => {
     const url = new URL(path, "https://memos.example/");
     switch (url.pathname) {
       case "/capabilities":
         return Response.json({ bound: true, writable: true });
-      case "/directories":
-        return Response.json([{ ref: "folder", name: "Broken" }]);
-      case "/photos":
+      case "/library":
         return Response.json({ items: [{ ref: "x", name: "broken.png" }], next: 0 });
       case "/preview":
         return new Response("", { status: 404 });
@@ -144,7 +134,6 @@ test("shows unavailable fallback when a directory preview fails", async () => { 
     </QueryClientProvider>,
   );
   try {
-    fireEvent.click(await screen.findByText("Broken"));
     expect(await screen.findByText("broken.png")).toBeTruthy();
     expect(await screen.findByText("fnos.unavailable")).toBeTruthy();
   } finally {
@@ -162,9 +151,7 @@ test("inserts an external link that keeps the picture on fnOS", async () => {
     switch (url.pathname) {
       case "/capabilities":
         return Response.json({ bound: true, writable: true, albums: "configured", albumsSource: "index", direct: true });
-      case "/albums":
-        return Response.json({ items: [{ name: "Camera", ref: "album-camera", supported: true }], next: 0 });
-      case "/album-photos":
+      case "/library":
         return Response.json({ items: [{ name: "IMG_0001.jpg", ref: "photo-1", variant: "original" }], next: 0 });
       case "/preview":
         return new Response("image");
@@ -174,6 +161,7 @@ test("inserts an external link that keeps the picture on fnOS", async () => {
         throw new Error("unexpected operation " + url.pathname);
     }
   });
+  stubObjectURL();
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
@@ -181,18 +169,27 @@ test("inserts an external link that keeps the picture on fnOS", async () => {
     </QueryClientProvider>,
   );
   try {
-    fireEvent.click(await screen.findByText("Camera"));
     fireEvent.click(await screen.findByText("IMG_0001.jpg"));
     fireEvent.click(screen.getByText("fnos.mode-links"));
     fireEvent.click(screen.getByText("common.add (1)"));
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(add).not.toHaveBeenCalled();
     expect(insert).toHaveBeenCalledWith([{ name: "IMG_0001.jpg", url: "http://nas.lab.test:18543/d/signed-token" }]);
-    const direct = request.mock.calls.find(([path]) => String(path).startsWith("direct?album=album-camera&"));
+    const direct = request.mock.calls.find(([path]) => path === "direct");
     expect(direct).toBeTruthy();
     expect(JSON.parse(String(direct?.[1]?.body))).toEqual({ ref: "photo-1", durable: true });
   } finally {
     view.unmount();
     client.clear();
+    vi.unstubAllGlobals();
   }
+});
+
+test("maps a gateway failure to the next step the user can take", () => {
+  expect(fnosErrorKey(new Error("Forbidden", { cause: 403 }), "bind")).toBe("fnos.error-code-invalid");
+  expect(fnosErrorKey(new Error("Forbidden", { cause: 403 }))).toBe("fnos.error-forbidden");
+  expect(fnosErrorKey(new Error("fnOS gateway address is not saved; open Settings", { cause: 503 }))).toBe("fnos.error-address-missing");
+  expect(fnosErrorKey(new Error("fnOS gateway unavailable", { cause: 503 }))).toBe("fnos.error-unreachable");
+  expect(fnosErrorKey(new Error("busy", { cause: 429 }))).toBe("fnos.error-busy");
+  expect(fnosErrorKey(new Error("gone", { cause: 404 }))).toBe("fnos.error-not-found");
 });

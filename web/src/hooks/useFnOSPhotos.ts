@@ -25,8 +25,6 @@ export async function fnosFetch(path: string, init?: RequestInit) {
 
 interface FnOSConfiguration {
   url: string;
-  /** Relative subdirectory used for new attachments; empty means the default folder. */
-  uploadPath?: string;
   source?: "photos" | "gateway";
   mode?: "http" | "https";
 }
@@ -67,11 +65,11 @@ export function useFnOSConfiguration() {
   });
   const save = useMutation({
     networkMode: "always",
-    mutationFn: async (input: { url: string; uploadPath?: string }): Promise<{ config: FnOSConfiguration } | { invalid: string }> => {
+    mutationFn: async (url: string): Promise<{ config: FnOSConfiguration } | { invalid: string }> => {
       const response = await fnosFetch("config", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ url }),
       });
       if (response.status === 400) return { invalid: (await response.json()).message };
       if (!response.ok) throw new Error("Unable to save the fnOS address");

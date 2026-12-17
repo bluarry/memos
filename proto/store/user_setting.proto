@@ -50,6 +50,8 @@ message GeneralUserSetting {
   string theme = 3;
   // Whether the official client should save metadata from future media uploads.
   bool save_media_metadata = 4;
+  // The cover image URL of the user's profile page.
+  string cover_url = 5;
 }
 
 message EditorUserSetting {

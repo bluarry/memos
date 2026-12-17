@@ -1,5 +1,6 @@
 {
   "feed": {
+    "explore-subtitle": "Everyone's moments, newest first",
     "saved-version": "Versione salvata",
     "latest-version": "Versione più recente",
     "like": "Mi piace",
@@ -10,6 +11,15 @@
     "empty": "Nessuna nota nei preferiti"
   },
   "fnos": {
+    "title": "fnOS NAS",
+    "timeline": "All photos, newest first",    "error-code-invalid": "The pairing code is invalid or expired, or the gateway rejected the application key. Generate a new code in the fnOS gateway app and enter it within 3 minutes; also check the gateway key saved in MEMOS_FNOS_GATEWAY_HTTP_KEY.",
+    "error-address-missing": "The fnOS gateway address is not saved yet. Save it in Settings → Storage → fnOS NAS first.",
+    "error-unreachable": "Cannot reach the fnOS gateway. Check the saved gateway address, the key and the network, then retry.",
+    "error-forbidden": "The fnOS gateway refused the request: the account is not linked or access was revoked.",
+    "error-not-found": "The fnOS gateway does not have that resource. Refresh and try again.",
+    "error-too-large": "The file exceeds the fnOS gateway limit (64 MiB).",
+    "error-busy": "The fnOS gateway is busy. Wait a moment and try again.",
+    "error-item": "Some selected items could not be added. They may have been removed or access was revoked.",
     "upload-link": "Upload and insert link",
     "account": "fnOS account",
     "account-linked": "Linked to your fnOS account",
@@ -27,11 +37,8 @@
     "mode-attachments": "As attachments",
     "mode-links": "As external links",
     "link-hint": "The picture stays on fnOS. Anyone who can open this memo can load the link.",
-    "mine": "I miei album",
-    "shared": "Condivisi con me",
     "preview": "Solo anteprima",
     "unavailable": "Fonte non disponibile o accesso negato",
-    "directories": "Cartelle autorizzate",
     "pair": "Codice di associazione del gateway fnOS"},
   "about": {
     "documents": "Documenti",
@@ -710,7 +717,8 @@
       "theme-system-short": "Sistema",
       "theme-light": "Chiaro",
       "theme-dark": "Scuro",
-      "theme-paper": "Carta"
+      "theme-paper": "Carta",
+      "theme-moments": "Moments"
     },
     "editor": {
       "label": "Editor",
@@ -910,8 +918,10 @@
       "provider-id-placeholder": "es. github, okta-corp"
     },
     "storage": {
-      "fnos-upload-path": "Upload directory",
-      "fnos-upload-path-description": "Optional subdirectory of each user's gateway upload folder, for example memos/2026. Empty uses the folder chosen in the gateway app.",
+      "fnos-gateway-url": "fnOS Gateway URL",
+      "fnos-https-url": "fnOS HTTPS URL",
+      "fnos-not-configured": "The fnOS gateway has no saved address yet. Select fnOS NAS below, enter the gateway URL and save it before choosing photos or uploading.",
+      "fnos-not-default": "fnOS NAS is configured but is not the default storage, so new uploads do not go to the gateway.",
       "fnos-description": "Keep new attachments on the fnOS gateway and reference fnOS albums directly.",
       "fnos-note-source": "Images and folders are read through the fnOS gateway; Memos stores only metadata and references.",
       "fnos-note-pairing": "Each user links their own fnOS account in this section before uploading or picking photos.",

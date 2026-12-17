@@ -110,7 +110,7 @@ func validateStorageSetting(setting, existing *storepb.InstanceStorageSetting) e
 			continue
 		}
 		switch storage.Type {
-		case storepb.StorageType_STORAGE_TYPE_DATABASE, storepb.StorageType_STORAGE_TYPE_LOCAL:
+		case storepb.StorageType_STORAGE_TYPE_DATABASE, storepb.StorageType_STORAGE_TYPE_LOCAL, storepb.StorageType_STORAGE_TYPE_FNOS:
 		case storepb.StorageType_STORAGE_TYPE_S3:
 			if storage.GetS3Config() == nil {
 				return errors.Errorf("storage %q S3 config is required", storage.Id)

@@ -37,13 +37,9 @@ func (s *APIService) saveFnOS(ctx context.Context, create *store.Attachment, sou
 	}
 	headers := http.Header{}
 	headers.Set("Idempotency-Key", create.UID)
-	query := url.Values{"name": {create.Filename}}
-	// An instance-wide subdirectory keeps uploads out of the gateway's default
-	// folder without changing each user's root. Empty means the default folder.
-	if path := fnos.ReadUploadPath(s.Profile.Data); path != "" {
-		query.Set("path", path)
-	}
-	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), "POST", "uploads", query, source, headers)
+	// The gateway owns the destination: it publishes into the upload directory
+	// its user chose when linking the account, so this side never sets a path.
+	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), "POST", "uploads", url.Values{"name": {create.Filename}}, source, headers)
 	if err != nil {
 		return status.Errorf(codes.Unavailable, "fnOS gateway unavailable")
 	}

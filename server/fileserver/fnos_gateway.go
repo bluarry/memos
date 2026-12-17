@@ -45,7 +45,7 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 	}
 	mux.Handle("GET "+fnosRoute+"/config", s.withFnOSUser(0, cfg.get))
 	mux.Handle("PUT "+fnosRoute+"/config", s.withFnOSUser(0, cfg.save))
-	for _, route := range []string{"GET status", "GET capabilities", "GET albums", "GET album-photos", "GET catalog", "POST catalog", "GET directories", "GET photos", "GET preview", "POST resolve", "POST bindings", "DELETE bindings/current", "POST direct"} {
+	for _, route := range []string{"GET status", "GET capabilities", "GET albums", "GET album-photos", "GET library", "GET catalog", "POST catalog", "GET directories", "GET photos", "GET preview", "POST resolve", "POST bindings", "DELETE bindings/current", "POST direct"} {
 		method, path, _ := strings.Cut(route, " ")
 		mux.Handle(method+" "+fnosRoute+"/"+path, httphandler.Func(func(w http.ResponseWriter, r *http.Request) error {
 			setSecurityHeaders(w)
@@ -56,6 +56,9 @@ func (s *FileServerService) registerGateway(mux *http.ServeMux) error {
 			}
 			if path == "status" {
 				return httphandler.JSON(w, 200, "gateway")
+			}
+			if cfg.readRoot() == nil {
+				return &httphandler.Error{Code: 503, Message: "fnOS gateway address is not saved; open Settings → Storage → fnOS NAS and save the gateway URL first"}
 			}
 			ctx := auth.SetUserInContext(r.Context(), user, "")
 			q := r.URL.Query()

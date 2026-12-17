@@ -1,11 +1,14 @@
 import { create } from "@bufbuild/protobuf";
-import { Badge, Button, Checkbox, Field, Fieldset, Input, Radio, RadioGroup } from "@usememos/ui";
+import { Badge, Button, Checkbox, Field, Fieldset, Input, Radio, RadioGroup, Spinner } from "@usememos/ui";
 import { isEqual } from "lodash-es";
 import { CloudIcon, DatabaseIcon, FolderIcon, HardDriveIcon, LucideIcon } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useInstance } from "@/contexts/InstanceContext";
 import { isFieldManaged, useManagedResource } from "@/hooks/useConfigurationQueries";
+import { fnosErrorKey } from "@/hooks/useFnOSGateway";
+import { useFnOSConfiguration } from "@/hooks/useFnOSPhotos";
+import { showErrorToast } from "@/lib/toast";
 import {
   InstanceSetting_Key,
   InstanceSetting_Storage,
@@ -186,6 +189,13 @@ const StorageSection = () => {
   const { storageSetting: originalSetting } = useInstance();
   const [instanceStorageSetting, setInstanceStorageSetting] = useState<InstanceSetting_StorageSetting>(originalSetting);
 
+  // The fnOS gateway address and the storage choice share the page's single
+  // Save button, so this page owns both drafts.
+  const { config: fnosConfig, save: saveFnOS } = useFnOSConfiguration();
+  const [fnosDraft, setFnosDraft] = useState<string>();
+  const [fnosUrlError, setFnosUrlError] = useState<string>();
+  const [savingFnOS, setSavingFnOS] = useState(false);
+
   const selectedStorageType = getSelectedStorageType(instanceStorageSetting);
   const selectedS3Config = getS3Config(instanceStorageSetting);
   const canReuseSelectedS3Secret = hasReusableS3Credential(originalSetting, selectedS3Config);
@@ -298,6 +308,48 @@ const StorageSection = () => {
   };
 
   const fnosSelected = selectedStorageType === InstanceSetting_StorageType.FNOS;
+  // The gateway destination is chosen in the FPK; this page only reports which
+  // backend new uploads actually use.
+  const gatewayReady = fnosConfig.data?.source === "gateway";
+  const gatewayAddressMissing = gatewayReady && !fnosConfig.data?.url;
+  const fnosNative = Boolean(fnosConfig.data) && !gatewayReady && Boolean(fnosConfig.data?.url);
+  // In gateway mode the fnOS panel belongs to the fnOS NAS storage choice; the
+  // legacy native/WebDAV photo source shows it whenever it has an address.
+  const showFnOSSection = fnosSelected || fnosNative;
+  const fnosAddress = fnosDraft ?? fnosConfig.data?.url ?? "";
+  const fnosAddressChanged = Boolean(fnosConfig.data) && fnosAddress.trim() !== (fnosConfig.data?.url ?? "");
+  const canSaveFnOSAddress = fnosAddressChanged && showFnOSSection;
+  const canSaveStorageSetting = allowSaveStorageSetting && !(registryLocked && templateLocked);
+  const canSave = canSaveFnOSAddress || canSaveStorageSetting;
+
+  // One button saves everything this page edits: first the gateway address
+  // (which writes fnos-gateway-url), then the storage choice and default.
+  const saveSettings = async () => {
+    if (!canSave || savingFnOS) return;
+    setSavingFnOS(true);
+    try {
+      if (canSaveFnOSAddress) {
+        try {
+          const result = await saveFnOS.mutateAsync(fnosAddress.trim());
+          if ("invalid" in result) {
+            setFnosUrlError(result.invalid);
+            return;
+          }
+        } catch (error) {
+          showErrorToast(`fnOS · ${t(fnosErrorKey(error))}`);
+          return;
+        }
+        setFnosUrlError(undefined);
+        setFnosDraft(undefined);
+      }
+      if (canSaveStorageSetting) {
+        await saveInstanceStorageSetting();
+      }
+    } finally {
+      setSavingFnOS(false);
+    }
+  };
+
   return (
     <SettingSection title={t("setting.storage.label")}>
       <SettingGroup
@@ -461,16 +513,34 @@ const StorageSection = () => {
         </SettingGroup>
       )}
 
+      {gatewayAddressMissing && !fnosSelected && (
+        <p role="alert" className="mu-body text-mu-text-secondary">
+          {t("setting.storage.fnos-not-configured")}
+        </p>
+      )}
+      {gatewayReady && !fnosSelected && <p className="mu-caption text-mu-text-secondary">{t("setting.storage.fnos-not-default")}</p>}
+      {showFnOSSection && (
+        <FnOSSection
+          address={fnosAddress}
+          onAddressChange={(value) => {
+            setFnosDraft(value);
+            setFnosUrlError(undefined);
+          }}
+          urlError={fnosUrlError}
+          onSave={() => void saveSettings()}
+          saving={savingFnOS}
+        />
+      )}
       <div className="w-full flex justify-end">
         <Button
           variant="primary"
-          disabled={(registryLocked && templateLocked) || !allowSaveStorageSetting}
-          onClick={saveInstanceStorageSetting}
+          disabled={savingFnOS || !canSave}
+          icon={savingFnOS ? <Spinner label={t("editor.blocks.loading")} /> : undefined}
+          onClick={() => void saveSettings()}
         >
           {t("common.save")}
         </Button>
       </div>
-      {fnosSelected && <FnOSSection />}
     </SettingSection>
   );
 };

@@ -156,7 +156,7 @@ describe("InsertMenu", () => {
     );
     const openPhotoFolder = () => {
       fireEvent.click(screen.getByRole("button", { name: "common.add" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "fnOS NAS" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "fnos.title" }));
       fireEvent.click(screen.getByRole("button", { name: "Photos" }));
     };
     try {
@@ -217,7 +217,7 @@ describe("InsertMenu", () => {
     );
     try {
       fireEvent.click(screen.getByRole("button", { name: "common.add" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "fnOS NAS" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "fnos.title" }));
       expect(screen.queryByRole("button", { name: "setting.memo-export.import-label" })).not.toBeInTheDocument();
       fireEvent.change(screen.getByRole("textbox", { name: "common.search" }), { target: { value: "family" } });
       fireEvent.click(screen.getByRole("button", { name: "common.search" }));
