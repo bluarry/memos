@@ -1,6 +1,10 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS backend
 WORKDIR /backend-build
 
+# Allow build environments to point module downloads at a reachable proxy.
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
+
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates
 

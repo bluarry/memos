@@ -45,6 +45,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           docker build --no-cache \
             --file scripts/Dockerfile \
+            --build-arg "GOPROXY=https://goproxy.cn,direct" \
             --build-arg "VERSION=$VERSION" \
             --build-arg "COMMIT=${{ github.sha }}" \
             --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
