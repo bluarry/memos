@@ -179,7 +179,11 @@ func (r *jsonReader) substitute(path, value string) (string, error) {
 		}
 		return resolved, nil
 	default:
-		if !filepath.IsAbs(target) {
+		isAbsolutePath := r.resolver.isAbsolutePath
+		if isAbsolutePath == nil {
+			isAbsolutePath = filepath.IsAbs
+		}
+		if !isAbsolutePath(target) {
 			return "", errors.Errorf("%s: file reference %q must be an absolute path", path, target)
 		}
 		content, err := r.resolver.ReadFile(target)

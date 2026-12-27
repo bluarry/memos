@@ -292,4 +292,12 @@ Local verification completed on 2026-11-16 using the implementation, without dia
 The aggregate selector was also exercised with an inherited MariaDB variant and ran all four database targets. Final store
 suites were run separately after simplifying the index scripts. Local parallel runs of `store/test` took approximately 39 seconds
 for SQLite, 259 seconds for MySQL, 221 seconds for MariaDB, and 149 seconds for PostgreSQL; these are not CI timing measurements.
+
+## Amendments
+
+### 2026-12-27 · Unreleased
+
+The default Go store suite uses temporary SQLite databases so local tests can run without Docker. MySQL, MariaDB, and
+PostgreSQL compatibility runs select their drivers explicitly, including in Upgrade Smoke. Upgrade Smoke checks a previous
+stable release image separately from the Go migration tests.
 GitHub Actions execution remains to be verified after pushing the change.

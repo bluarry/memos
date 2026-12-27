@@ -1,7 +1,9 @@
 package configuration
 
 import (
+	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,9 +55,11 @@ func TestCompatibilityFixtures(t *testing.T) {
 	releases, err := os.ReadDir("testdata/compat")
 	require.NoError(t, err)
 	require.NotEmpty(t, releases)
+	resolver := placeholderResolver()
+	resolver.isAbsolutePath = path.IsAbs
 	for _, release := range releases {
 		t.Run(release.Name(), func(t *testing.T) {
-			desired, err := Load(filepath.Join("testdata/compat", release.Name()), placeholderResolver())
+			desired, err := Load(filepath.Join("testdata/compat", release.Name()), resolver)
 			require.NoError(t, err)
 			require.NotEmpty(t, desired.Sources)
 			require.Empty(t, desired.Warnings)
@@ -135,13 +139,16 @@ func TestLoadDecodesStrictly(t *testing.T) {
 }
 
 func TestLoadSubstitutesReferences(t *testing.T) {
-	secretFile := filepath.Join(t.TempDir(), "password")
+	secretsDir := t.TempDir()
+	secretFile := filepath.Join(secretsDir, "password")
+	secretReference, err := json.Marshal("${file:" + secretFile + "}")
+	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(secretFile, []byte("file-secret\n"), 0o600))
 	t.Setenv("MEMOS_TEST_SECRET", "env-secret")
 
 	dir := writeFiles(t, map[string]string{"config.json": `{
 		"identityProviders": [{"name":"identity-providers/sso","type":"OAUTH2","title":"$${not a reference}",
-			"config":{"oauth2Config":{"clientId":"${env:MEMOS_TEST_SECRET}","clientSecret":"${file:` + secretFile + `}",
+			"config":{"oauth2Config":{"clientId":"${env:MEMOS_TEST_SECRET}","clientSecret":` + string(secretReference) + `,
 				"authUrl":"https://idp.example.com/authorize","tokenUrl":"https://idp.example.com/token",
 				"userInfoUrl":"https://idp.example.com/userinfo","fieldMapping":{"identifier":"sub"}}}}]
 	}`})
@@ -152,6 +159,7 @@ func TestLoadSubstitutesReferences(t *testing.T) {
 	require.Equal(t, "file-secret", provider.GetConfig().GetOauth2Config().GetClientSecret(), "trailing line breaks are removed")
 	require.Equal(t, "${not a reference}", provider.GetTitle(), "$${ is a literal ${")
 
+	missingFile := filepath.Join(secretsDir, "missing")
 	for name, test := range map[string]struct {
 		value string
 		want  string
@@ -160,14 +168,16 @@ func TestLoadSubstitutesReferences(t *testing.T) {
 		"embedded":          {`Bearer ${env:MEMOS_TEST_SECRET}`, "must be the whole string value"},
 		"unsupported kind":  {`${vault:secret/memos}`, "unsupported reference"},
 		"relative file":     {`${file:secrets/password}`, "must be an absolute path"},
-		"missing file":      {`${file:/nonexistent/memos-secret}`, "cannot read /nonexistent/memos-secret"},
+		"missing file":      {"${file:" + missingFile + "}", "cannot read " + missingFile},
 		"invalid name":      {`${env:1BAD}`, "invalid environment variable name"},
 		"empty env allowed": {`${env:MEMOS_TEST_EMPTY}`, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("MEMOS_TEST_EMPTY", "")
-			dir := writeFiles(t, map[string]string{"config.json": `{"users":[{"name":"users/admin","username":"admin","role":"ADMIN","displayName":"` + test.value + `"}]}`})
-			_, err := Load(dir, OSResolver())
+			value, err := json.Marshal(test.value)
+			require.NoError(t, err)
+			dir := writeFiles(t, map[string]string{"config.json": `{"users":[{"name":"users/admin","username":"admin","role":"ADMIN","displayName":` + string(value) + `}]}`})
+			_, err = Load(dir, OSResolver())
 			if test.want == "" {
 				require.NoError(t, err)
 				return

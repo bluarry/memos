@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -36,6 +37,7 @@ func TestMigrationRejectsUnsupportedSchema(t *testing.T) {
 	for _, tc := range []struct {
 		name, schema, message string
 		missingBasic          bool
+		newerSequence         bool
 	}{
 		{name: "pre-v0.22", schema: "0.21.0", message: "First upgrade to v0.25.3"},
 		{name: "v0.22", schema: "0.22.0", message: "First upgrade to v0.31.0"},
@@ -45,7 +47,7 @@ func TestMigrationRejectsUnsupportedSchema(t *testing.T) {
 		{name: "zero", schema: "0.0.0", message: "First upgrade to v0.25.3"},
 		{name: "missing-basic", missingBasic: true, message: "First upgrade to v0.25.3"},
 		{name: "invalid-month", schema: "26.13.1", message: "invalid database schema version"},
-		{name: "calver-newer", schema: "26.12.3", message: "cannot downgrade schema version"},
+		{name: "calver-newer", newerSequence: true, message: "cannot downgrade schema version"},
 		{name: "invalid", schema: "unknown", message: "invalid database schema version"},
 		{name: "incomplete", schema: "0.31", message: "invalid database schema version"},
 		{name: "prerelease", schema: "0.31.8-rc.1", message: "invalid database schema version"},
@@ -68,7 +70,16 @@ func TestMigrationRejectsUnsupportedSchema(t *testing.T) {
 			if tc.missingBasic {
 				require.NoError(t, ts.DeleteInstanceSetting(ctx, &store.DeleteInstanceSetting{Name: "BASIC"}))
 			} else {
-				setSchemaVersion(ctx, t, ts, tc.schema)
+				schema := tc.schema
+				if tc.newerSequence {
+					current, err := ts.GetCurrentSchemaVersion()
+					require.NoError(t, err)
+					var year, month, sequence int
+					_, err = fmt.Sscanf(current, "%d.%d.%d", &year, &month, &sequence)
+					require.NoError(t, err)
+					schema = fmt.Sprintf("%d.%d.%d", year, month, sequence+1)
+				}
+				setSchemaVersion(ctx, t, ts, schema)
 			}
 			require.NoError(t, ts.DeleteInstanceSetting(ctx, &store.DeleteInstanceSetting{Name: "ACCESS"}))
 			before, err := ts.GetDriver().ListInstanceSettings(ctx, &store.FindInstanceSetting{})

@@ -10,7 +10,7 @@ import (
 	// sqlite driver.
 	_ "modernc.org/sqlite"
 
-	"github.com/joho/godotenv"
+	"github.com/stretchr/testify/require"
 
 	"github.com/usememos/memos/internal/profile"
 	"github.com/usememos/memos/internal/version"
@@ -19,10 +19,10 @@ import (
 )
 
 // NewTestingStore creates a new testing store with a fresh database.
-// Each test gets its own isolated database:
-//   - SQLite: new temp file per test
-//   - MySQL/MariaDB/PostgreSQL: new database per test in shared container
+// Each test defaults to a temporary SQLite database. Compatibility runs select
+// MySQL, MariaDB, or PostgreSQL explicitly and use an isolated database in a shared container.
 func NewTestingStore(ctx context.Context, t *testing.T) *store.Store {
+	t.Helper()
 	driver := getDriverFromEnv()
 	profile := getTestingProfileForDriver(t, driver)
 	dbDriver, err := db.NewDBDriver(profile)
@@ -30,32 +30,13 @@ func NewTestingStore(ctx context.Context, t *testing.T) *store.Store {
 		t.Fatalf("failed to create db driver: %v", err)
 	}
 
-	store := store.New(dbDriver, profile)
-	if err := store.Migrate(ctx); err != nil {
+	testStore := store.New(dbDriver, profile)
+	// Windows cannot remove an open SQLite database during TempDir cleanup.
+	t.Cleanup(func() { require.NoError(t, testStore.Close()) })
+	if err := testStore.Migrate(ctx); err != nil {
 		t.Fatalf("failed to migrate db: %v", err)
 	}
-	return store
-}
-
-// NewTestingStoreWithDSN creates a testing store connected to a specific DSN.
-// This is useful for testing migrations on existing data.
-func NewTestingStoreWithDSN(_ context.Context, t *testing.T, driver, dsn string) *store.Store {
-	profile := &profile.Profile{
-		Port:    getUnusedPort(),
-		Data:    t.TempDir(), // Dummy dir, DSN matters
-		DSN:     dsn,
-		Driver:  driver,
-		Version: version.GetCurrentVersion(),
-	}
-	dbDriver, err := db.NewDBDriver(profile)
-	if err != nil {
-		t.Fatalf("failed to create db driver: %v", err)
-	}
-
-	store := store.New(dbDriver, profile)
-	// Do not run Migrate() automatically, as we might be testing pre-migration state
-	// or want to run it manually.
-	return store
+	return testStore
 }
 
 // createSpaceMemberForTest keeps fixtures concise while exercising the same
@@ -89,9 +70,6 @@ func getUnusedPort() int {
 
 // getTestingProfileForDriver creates a testing profile for a specific driver.
 func getTestingProfileForDriver(t *testing.T, driver string) *profile.Profile {
-	// Attempt to load .env file if present (optional, for local development)
-	_ = godotenv.Load(".env")
-
 	// Get a temporary directory for the test data.
 	dir := t.TempDir()
 	mode := "prod"

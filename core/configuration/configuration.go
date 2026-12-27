@@ -48,6 +48,9 @@ type Desired struct {
 type Resolver struct {
 	LookupEnv func(name string) (string, bool)
 	ReadFile  func(path string) ([]byte, error)
+
+	// Defaults to the host's path syntax. Fixtures can use their deployment's syntax.
+	isAbsolutePath func(string) bool
 }
 
 // OSResolver resolves references from the process environment and filesystem.

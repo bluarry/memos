@@ -81,9 +81,9 @@ func TestCacheEviction(t *testing.T) {
 		}
 	}
 
-	// Add 2 more items to trigger eviction
-	cache.Set(ctx, "keyA", "valueA")
-	cache.Set(ctx, "keyB", "valueB")
+	// Give the new entries a later expiration even if the clock has not advanced.
+	cache.SetWithTTL(ctx, "keyA", "valueA", 2*config.DefaultTTL)
+	cache.SetWithTTL(ctx, "keyB", "valueB", 2*config.DefaultTTL)
 
 	// Verify size is still within limits
 	if cache.Size() > int64(config.MaxItems) {
@@ -389,7 +389,7 @@ func TestCacheEvictionGuardIgnoresInflightReservations(t *testing.T) {
 	// Roll the simulated reservation back and verify a real overflow still
 	// triggers eviction.
 	(&cache.itemCount).Add(-1)
-	cache.Set(ctx, "y", 3)
+	cache.SetWithTTL(ctx, "y", 3, 2*config.DefaultTTL)
 	if cache.Size() > int64(config.MaxItems) {
 		t.Fatalf("cache size %d exceeds limit %d after a real overflow", cache.Size(), config.MaxItems)
 	}

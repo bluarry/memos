@@ -40,8 +40,8 @@ Run from the repository root unless a command starts with `cd`.
 go run -buildvcs=true ./cmd/memos --port 8081 # Start backend with commit-derived CalVer
 go run -buildvcs=true ./cmd/memos config plan --data DIR --config-dir DIR # Declarative configuration: also validate, apply, state
 go test ./...                      # Run all Go tests
-go test -v ./store/...             # Store tests, including DB drivers via TestContainers
-DRIVER=mysql MYSQL_VARIANT=mariadb go test -v ./store/test/... # MariaDB compatibility tests
+go test -v ./store/...             # Store tests with SQLite, no Docker required
+DRIVER=mysql MYSQL_VARIANT=mariadb go test -v ./store/test/... # Opt-in MariaDB integration tests (Docker)
 go test -v -race ./server/...      # Server tests with race detector
 go test -v -race ./internal/...    # Internal package tests with race detector
 go test -v -run TestFoo ./core/... # Run matching Go tests in one tree
@@ -107,7 +107,7 @@ Black-box service tests live in `server/api/test/`, unit tests next to the code.
 | Change | Update | Verify |
 | --- | --- | --- |
 | Go service or router behavior | Handlers under `server/`, rules under `core/`, tests near package | `go test -v -race ./server/... ./core/...` |
-| Store or migration behavior | `store/`, all three DB driver migrations, `LATEST.sql` | `go test -v ./store/...` |
+| Store or migration behavior | `store/`, all three DB driver migrations, `LATEST.sql` | `go test -v ./store/...` and the relevant opt-in compatibility targets for shared SQL changes |
 | Markdown, filter, or provider logic | `markdown/`, `filter/`, `provider/` | `go test -v -race ./markdown/... ./filter/... ./provider/...` |
 | Internal package logic | Relevant `internal/` package tests | `go test -v -race ./internal/...` |
 | Frontend behavior | Components/hooks/contexts under `web/src/` | `cd web && pnpm lint && pnpm test` |
