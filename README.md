@@ -18,11 +18,7 @@ Memos 是一款开源、自托管的笔记应用，用个人时间线汇集日�
 [![官方 Docker 镜像拉取量](https://img.shields.io/docker/pulls/neosmemo/memos?style=flat-square&logo=docker&label=Upstream%20pulls)](https://hub.docker.com/r/neosmemo/memos)
 [![官方最新版本](https://img.shields.io/github/v/release/usememos/memos?style=flat-square&label=Upstream%20release)](https://github.com/usememos/memos/releases)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-light.png" />
-  <img src="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-light.png" alt="官方 Memos 时间线，展示备忘录编辑器和最近记录" />
-</picture>
+![本分支的发现页，展示 Moments 主题和示例备忘录](docs/assets/explore-preview.png)
 
 ## 与官方版的区别
 

@@ -18,11 +18,7 @@ This repository is a fork of [Memos](https://github.com/usememos/memos). It adds
 [![Upstream Docker pulls](https://img.shields.io/docker/pulls/neosmemo/memos?style=flat-square&logo=docker&label=Upstream%20pulls)](https://hub.docker.com/r/neosmemo/memos)
 [![Upstream release](https://img.shields.io/github/v/release/usememos/memos?style=flat-square&label=Upstream%20release)](https://github.com/usememos/memos/releases)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-light.png" />
-  <img src="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/previews/timeline-light.png" alt="The upstream Memos timeline with a memo composer and recent memos" />
-</picture>
+![This fork's Explore feed with the Moments theme and sample memos](docs/assets/explore-preview.png)
 
 ## Changes in this fork
 
