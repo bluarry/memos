@@ -1,7 +1,5 @@
 简体中文 · [English](README.en.md)
 
-> 上游项目赞助商 · [CodeRabbit](https://coderabbit.link/usememos)
-
 <h1 id="memos">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/brand/lockup-on-dark.svg" />
@@ -78,16 +76,6 @@ Memos 保存附件元数据和引用。备份时也请保留飞牛上的源文�
 - **网页剪藏。** 可把网页、选区和图片以 Markdown 存入 Memos，同时保留来源链接。[Web Clipper](https://usememos.com/web-clipper) · [Chrome](https://chromewebstore.google.com/detail/memos-web-clipper/nebaoebnljalfegiidibihhkebeiklbl) · [Firefox](https://addons.mozilla.org/en-US/firefox/addon/memos-web-clipper/)
 - **Memogram。** 通过 Telegram 机器人把消息和图片保存到 Memos。[Memogram](https://github.com/usememos/telegram-integration)
 - **API 与 MCP。** 可把 Memos 接入自己的脚本和 AI 工具。[API 文档](https://usememos.com/docs/api/latest) · [MCP 服务](https://usememos.com/docs/integrations/mcp)
-
-## 上游项目赞助商
-
-<p>
-  <a href="https://coderabbit.link/usememos" target="_blank" rel="noopener"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/sponsors/coderabbit/white-typemark.svg" /><img src="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/sponsors/coderabbit/orange-typemark.svg" alt="CodeRabbit" height="40" align="middle" /></picture></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://www.testmuai.com/?utm_medium=sponsor&utm_source=memos" target="_blank" rel="noopener"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/sponsors/testmuai/white.png" /><img src="https://raw.githubusercontent.com/usememos/.github/refs/heads/main/assets/sponsors/testmuai/black.png" alt="TestMu AI" height="30" align="middle" /></picture></a>
-</p>
-
-可通过 GitHub Sponsors 支持官方 Memos。[官方赞助页面](https://github.com/sponsors/usememos)
 
 ## 反馈与贡献
 
