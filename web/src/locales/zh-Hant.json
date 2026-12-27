@@ -1212,6 +1212,7 @@
       "fnos-note-source": "圖片與資料夾透過飛牛閘道讀取；Memos 只儲存中繼資料與參照。",
       "fnos-note-pairing": "每位使用者需要在此區塊關聯自己的飛牛帳號，才能上傳或選圖。",
       "fnos-address": "飛牛閘道位址",
+      "fnos-http-key-required": "若要啟用飛牛 HTTP 閘道，請在 Memos 的部署設定中設定環境變數 MEMOS_FNOS_GATEWAY_HTTP_KEY，再重新部署 Memos。",
       "fnos-address-description": "閘道應用程式的根位址，不要包含 /v1，儲存在此執行個體中。",
       "type-fnos": "飛牛 NAS",
       "accesskey": "存取金鑰（Access key）",

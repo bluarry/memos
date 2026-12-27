@@ -806,6 +806,7 @@
       "fnos-note-source": "Images and folders are read through the fnOS gateway; Memos stores only metadata and references.",
       "fnos-note-pairing": "Each user links their own fnOS account in this section before uploading or picking photos.",
       "fnos-address": "fnOS gateway URL",
+      "fnos-http-key-required": "HTTP로 fnOS 게이트웨이를 활성화하려면 Memos 배포 설정에 환경 변수 MEMOS_FNOS_GATEWAY_HTTP_KEY을(를) 지정하고 Memos를 다시 배포하세요.",
       "fnos-address-description": "Root address of the gateway app, without /v1. Saved on this instance.",
       "type-fnos": "fnOS NAS",
       "accesskey": "액세스 키",

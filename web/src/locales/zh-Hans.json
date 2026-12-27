@@ -934,6 +934,7 @@
       "fnos-note-source": "图片和文件夹通过飞牛网关读取；Memos 只保存元数据与引用。",
       "fnos-note-pairing": "每个用户需要先在本区域关联自己的飞牛账号，才能上传或选图。",
       "fnos-address": "飞牛网关地址",
+      "fnos-http-key-required": "要启用飞牛 HTTP 网关，请在 Memos 的部署配置中设置环境变量 MEMOS_FNOS_GATEWAY_HTTP_KEY，然后重新部署 Memos。",
       "fnos-address-description": "网关应用的根地址，不要包含 /v1，保存在本实例中。",
       "type-fnos": "飞牛 NAS",
       "accesskey": "访问密钥（Access key）",

@@ -1307,6 +1307,7 @@
       "fnos-note-source": "Images and folders are read through the fnOS gateway; Memos stores only metadata and references.",
       "fnos-note-pairing": "Each user links their own fnOS account in this section before uploading or picking photos.",
       "fnos-address": "fnOS gateway URL",
+      "fnos-http-key-required": "HTTP দিয়ে fnOS গেটওয়ে চালু করতে Memos-এর ডিপ্লয়মেন্টে MEMOS_FNOS_GATEWAY_HTTP_KEY এনভায়রনমেন্ট ভেরিয়েবল সেট করুন এবং Memos পুনরায় ডিপ্লয় করুন।",
       "fnos-address-description": "Root address of the gateway app, without /v1. Saved on this instance.",
       "type-fnos": "fnOS NAS",
       "accesskey": "অ্যাক্সেস কী",

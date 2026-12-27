@@ -34,11 +34,7 @@ const DEFAULT_FILEPATH_TEMPLATE = "assets/{timestamp}_{uuid}_{filename}";
 type StorageTypeOption = {
   storageType: InstanceSetting_StorageType;
   id: string;
-  titleKey:
-    | "setting.storage.type-database"
-    | "setting.storage.type-local"
-    | "setting.storage.type-s3"
-    | "setting.storage.type-fnos";
+  titleKey: "setting.storage.type-database" | "setting.storage.type-local" | "setting.storage.type-s3" | "setting.storage.type-fnos";
   descriptionKey:
     | "setting.storage.database-description"
     | "setting.storage.local-description"
@@ -311,6 +307,7 @@ const StorageSection = () => {
   // The gateway destination is chosen in the FPK; this page only reports which
   // backend new uploads actually use.
   const gatewayReady = fnosConfig.data?.source === "gateway";
+  const gatewayRequired = fnosSelected && !gatewayReady;
   const gatewayAddressMissing = gatewayReady && !fnosConfig.data?.url;
   const fnosNative = Boolean(fnosConfig.data) && !gatewayReady && Boolean(fnosConfig.data?.url);
   // In gateway mode the fnOS panel belongs to the fnOS NAS storage choice; the
@@ -318,8 +315,8 @@ const StorageSection = () => {
   const showFnOSSection = fnosSelected || fnosNative;
   const fnosAddress = fnosDraft ?? fnosConfig.data?.url ?? "";
   const fnosAddressChanged = Boolean(fnosConfig.data) && fnosAddress.trim() !== (fnosConfig.data?.url ?? "");
-  const canSaveFnOSAddress = fnosAddressChanged && showFnOSSection;
-  const canSaveStorageSetting = allowSaveStorageSetting && !(registryLocked && templateLocked);
+  const canSaveFnOSAddress = fnosAddressChanged && showFnOSSection && !gatewayRequired;
+  const canSaveStorageSetting = allowSaveStorageSetting && !gatewayRequired && !(registryLocked && templateLocked);
   const canSave = canSaveFnOSAddress || canSaveStorageSetting;
 
   // One button saves everything this page edits: first the gateway address
@@ -519,17 +516,25 @@ const StorageSection = () => {
         </p>
       )}
       {gatewayReady && !fnosSelected && <p className="mu-caption text-mu-text-secondary">{t("setting.storage.fnos-not-default")}</p>}
-      {showFnOSSection && (
-        <FnOSSection
-          address={fnosAddress}
-          onAddressChange={(value) => {
-            setFnosDraft(value);
-            setFnosUrlError(undefined);
-          }}
-          urlError={fnosUrlError}
-          onSave={() => void saveSettings()}
-          saving={savingFnOS}
-        />
+      {gatewayRequired && fnosConfig.data ? (
+        <SettingGroup title={t("fnos.title")} showSeparator>
+          <p role="alert" className="mu-body text-mu-text-secondary">
+            {t("setting.storage.fnos-http-key-required")}
+          </p>
+        </SettingGroup>
+      ) : (
+        showFnOSSection && (
+          <FnOSSection
+            address={fnosAddress}
+            onAddressChange={(value) => {
+              setFnosDraft(value);
+              setFnosUrlError(undefined);
+            }}
+            urlError={fnosUrlError}
+            onSave={() => void saveSettings()}
+            saving={savingFnOS}
+          />
+        )
       )}
       <div className="w-full flex justify-end">
         <Button
