@@ -81,7 +81,7 @@ export function useFnOSCapabilities(enabled = true) {
   });
 }
 
-// Linking is per account and happens in Settings; the picker only reads it.
+// Linking is per account. Refresh the picker and storage panel after a change.
 export function useFnOSBinding() {
   const client = useQueryClient();
   const refresh = async () => {

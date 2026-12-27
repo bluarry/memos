@@ -71,7 +71,8 @@ default storage, which can be the fnOS gateway.
   but are readable by anyone who can open the memo, so pick attachments when per-viewer access matters.
 
 The [picker](edit/Toolbar/FnOSGatewayDialog.tsx) and [query hook](../../hooks/useFnOSGateway.ts) use the gateway
-when the server reports `"gateway"`. The older mounted-folder and WebDAV picker uses local draft copies.
+when the server reports `"gateway"`. If the current account is unlinked, the picker accepts a one-time pairing code
+from the gateway and loads the library in the same dialog. The older mounted-folder and WebDAV picker uses local draft copies.
 
 The draft's attachments take the saved memo's shape: images, videos and drawings are a gallery with the saved memo's arrangement at the composer's 10rem height (`resolveEditorGalleryLayout`), and audio and files are rows in one headerless list that continues with the draft's links and place. The rows' glyphs say what each is. Saved attachments and new files share one order, a list of keys (an attachment's name, a new file's preview URL, or for an edited drawing the name of the attachment it replaces); it stays empty until the first reorder. Tiles reorder by drag (a long press on touch) or Alt + arrow keys; rows by their grip (drag, or arrow keys on the focused grip). `useDragReorder` does this on pointer events, without a drag library. Links and the place have no order. A tile's actions (insert into the text, edit a drawing, remove) are dark keys in its corner on hover, or one More menu on touch; "New" and "Edited" labels mark files not saved yet. While a memo is edited in place, the memos that link to it stay listed, read-only.
 

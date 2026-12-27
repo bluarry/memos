@@ -35,7 +35,7 @@ Status: In development
 2. **配置应用身份。** 在隔离 fnOS 上为 FPK 准备 `TRIM_PKGETC` 下的 `server.crt`、`server.key` 和 `clients.crt`。每个业务应用使用独立的客户端身份。将 `client.crt`、`client.key`、`server-ca.crt` 所在目录只读挂载到 Memos 容器，设置 `MEMOS_FNOS_GATEWAY_TLS` 为容器内该目录路径，重启测试实例。网关模式无需给 Memos 挂载照片目录或配置 WebDAV、CLI 和 NAS 密码。
 3. **管理员在 Memos 配地址。** 打开「设置 → 存储 → fnOS NAS」，在「fnOS HTTPS URL」填写网关的 HTTPS 根地址，例如 `https://gateway.lab.example.test:18543/`。替换为与服务端证书匹配的测试地址，不附加 `/v1`。地址保存到 Memos 数据目录的 `fnos-gateway-url`。
 4. **用户在飞牛 FPK 选目录。** 在飞牛桌面打开网关，授权个人目录并选定默认上传目录。要验证照片库收录，需确认该目录已纳入隔离照片库的扫描范围。浏览其他目录或打开相册不会改变上传目录。
-5. **关联账号。** 在 FPK 生成一次性关联码，3 分钟内在 Memos 编辑器「＋ → fnOS NAS」输入。新码使同一用户的旧码失效。Memos 从已登录账号生成应用内用户标识，网关按应用身份与账号查找对应飞牛用户。
+5. **关联账号。** 在 FPK 生成一次性关联码，3 分钟内在 Memos 编辑器「＋ → fnOS NAS」输入。关联成功后，同一弹窗直接加载照片。新码使同一用户的旧码失效。Memos 从已登录账号生成应用内用户标识，网关按应用身份与账号查找对应飞牛用户。
 6. **核对可用能力。** `GET /file/fnos/status` 返回 `"gateway"` 只说明模式已启用。`GET /file/fnos/capabilities` 成功才说明已连通。分别检查 `bound`、`writable` 和 `albums`。其中 `albums=configured` 仅代表加载了照片配置，仍须用真实相册验证上游权限。
 
 ### 2.2 编辑器与附件存储

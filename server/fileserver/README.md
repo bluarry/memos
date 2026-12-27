@@ -52,8 +52,9 @@ Real file permissions, album membership and uploads still belong on an isolated 
 
 On the isolated fnOS host, set up `TRIM_PKGETC/http.keys` with a random 32-byte key per application
 in hexadecimal. Restart the FPK to enable HTTP on port 18543. Set `MEMOS_FNOS_GATEWAY_HTTP_KEY` to
-the matching key in the Memos process. Save `http://<private-IP>:18543/` in **fnOS Gateway URL**,
-then link the user with a one-time code in **Settings → Storage → fnOS NAS**. Keys and attachments travel in plaintext.
+the matching key in the Memos process. As a Memos administrator, save `http://<private-IP>:18543/` in **fnOS Gateway URL**.
+Each user can then enter their one-time code in the editor's fnOS picker.
+Keys and attachments travel in plaintext.
 See the [acceptance instructions](../../docs/design/in-progress/process/acceptance-explore-fnos.md#2-连接隔离飞牛验证目录选图和上传).
 
 #### Connect over mutual TLS
@@ -68,7 +69,7 @@ See the [acceptance instructions](../../docs/design/in-progress/process/acceptan
    **fnOS Gateway URL**, for example `https://gateway.lab.example.test:18543/`. The host must match the server
    certificate. Memos saves the URL in `{data_dir}/fnos-gateway-url` and appends `/v1/` itself.
 4. As the fnOS user, open the FPK on the desktop, authorize personal directories and choose the default upload
-   directory. Generate a single-use code and enter it within three minutes in **Settings → Storage → fnOS NAS**.
+   directory. Generate a single-use code and enter it within three minutes in the editor's fnOS picker.
    Each application account pairs independently. The Memos backend derives `X-App-Subject` from the authenticated user.
 
 #### Check the connection and the source

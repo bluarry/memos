@@ -1,13 +1,15 @@
-import { Button, Dialog, Spinner } from "@usememos/ui";
+import { Button, Dialog, Field, Input, Spinner } from "@usememos/ui";
 import { CheckIcon, ImageOffIcon, UploadIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
   fnosErrorKey,
   type GatewayItem,
   referenceFnOSAttachmentDirect,
   referenceFnOSDirect,
   referenceFnOSPhoto,
+  useFnOSBinding,
   useFnOSLibrary,
   useFnOSPreview,
 } from "@/hooks/useFnOSGateway";
@@ -17,6 +19,54 @@ import { showErrorToast } from "@/lib/toast";
 import type { Attachment } from "@/types/proto/api/attachment_service_pb";
 import { useTranslate } from "@/utils/i18n";
 import { uploadService } from "../services/uploadService";
+
+function PairingForm() {
+  const t = useTranslate();
+  const { bind } = useFnOSBinding();
+  const [code, setCode] = useState("");
+  const { errors, set, clear } = useFieldErrors<"code">();
+  const canSubmit = !bind.isPending && code.trim().length === 16;
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSubmit) return;
+        clear("code");
+        bind.mutate(code.trim(), {
+          onSuccess: () => setCode(""),
+          onError: (error) => {
+            const key = fnosErrorKey(error, "bind");
+            if (key === "fnos.error-code-invalid") set("code", t(key));
+            else showErrorToast(`fnOS · ${t(key)}`);
+          },
+        });
+      }}
+    >
+      <Field.Root className="min-w-0" invalid={Boolean(errors.code)}>
+        <Field.Label>{t("fnos.pair")}</Field.Label>
+        <div className="flex max-w-md items-center gap-2">
+          <Input
+            className="min-w-0 flex-1"
+            autoComplete="off"
+            maxLength={16}
+            spellCheck={false}
+            value={code}
+            disabled={bind.isPending}
+            onChange={(event) => {
+              setCode(event.target.value);
+              clear("code");
+            }}
+          />
+          <Button type="submit" variant="primary" disabled={!canSubmit}>
+            {t("fnos.bind")}
+          </Button>
+        </div>
+        {errors.code && <Field.Error match>{errors.code}</Field.Error>}
+      </Field.Root>
+    </form>
+  );
+}
 
 function Preview({ item }: { item: GatewayItem }) {
   const t = useTranslate();
@@ -44,11 +94,8 @@ function Preview({ item }: { item: GatewayItem }) {
 }
 
 /**
- * Pure picker for the fnOS gateway: every visible image in one timeline,
- * newest first. There are no album or folder tabs; the user selects images and
- * inserts them either as attachments or as external links that keep the
- * picture on fnOS. Uploads no longer happen here — the normal attachment upload
- * follows the instance's default storage.
+ * The fnOS gateway picker lists visible images newest first and lets users
+ * insert them as attachments or external links. Unlinked users can pair here.
  */
 export function FnOSGatewayDialog({
   onClose,
@@ -68,6 +115,7 @@ export function FnOSGatewayDialog({
   const [uploading, setUploading] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
   const { capabilities, library, bound } = useFnOSLibrary(pages.at(-1) ?? 0);
+  const needsPairing = !capabilities.isError && capabilities.data?.bound === false;
   const pending = busy || uploading;
   const canLink = capabilities.data?.direct === true;
   const error = (cause?: unknown) => showErrorToast(`fnOS · ${t(cause ? fnosErrorKey(cause) : "fnos.error-item")}`);
@@ -137,12 +185,9 @@ export function FnOSGatewayDialog({
   };
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !pending && onClose()}>
-      <Dialog.Popup
-        style={{ "--mu-dialog-width": "min(80rem, 92vw)" } as CSSProperties}
-        closeLabel={t("common.close")}
-      >
+      <Dialog.Popup style={{ "--mu-dialog-width": "min(80rem, 92vw)" } as CSSProperties} closeLabel={t("common.close")}>
         <Dialog.Title>{t("fnos.title")}</Dialog.Title>
-        <Dialog.Description>{t("fnos.timeline")}</Dialog.Description>
+        <Dialog.Description>{t(needsPairing ? "fnos.account-unlinked" : "fnos.timeline")}</Dialog.Description>
         {capabilities.isLoading && <Spinner label={t("editor.blocks.loading")} />}
         {capabilities.isError && (
           <div role="alert" className="flex items-center gap-2">
@@ -152,16 +197,7 @@ export function FnOSGatewayDialog({
             </Button>
           </div>
         )}
-        {bound === false && (
-          <div className="grid gap-3">
-            <p className="mu-body">{t("fnos.settings-hint")}</p>
-            <div className="flex justify-end">
-              <Button variant="neutral" onClick={onClose}>
-                {t("common.close")}
-              </Button>
-            </div>
-          </div>
-        )}
+        {needsPairing && <PairingForm />}
         {bound && (
           <>
             {library.isLoading && <Spinner label={t("editor.blocks.loading")} />}
@@ -202,18 +238,10 @@ export function FnOSGatewayDialog({
             </div>
             <Dialog.Footer>
               <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  variant={mode === "attachments" ? "primary" : "neutral"}
-                  disabled={pending}
-                  onClick={() => setMode("attachments")}
-                >
+                <Button variant={mode === "attachments" ? "primary" : "neutral"} disabled={pending} onClick={() => setMode("attachments")}>
                   {t("fnos.mode-attachments")}
                 </Button>
-                <Button
-                  variant={mode === "links" ? "primary" : "neutral"}
-                  disabled={pending || !canLink}
-                  onClick={() => setMode("links")}
-                >
+                <Button variant={mode === "links" ? "primary" : "neutral"} disabled={pending || !canLink} onClick={() => setMode("links")}>
                   {t("fnos.mode-links")}
                 </Button>
                 {mode === "links" && (

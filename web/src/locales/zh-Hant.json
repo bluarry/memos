@@ -34,7 +34,6 @@
     "album-source-description": "相簿與相片的讀取來源。",
     "source-index": "飛牛相片索引",
     "source-delegated": "委派的照片服務",
-    "settings-hint": "請先關聯飛牛帳號：設定 → 儲存空間 → 飛牛 NAS。",
     "mode-attachments": "作為附件",
     "mode-links": "作為外部連結",
     "link-hint": "圖片保留在飛牛上。任何能開啟這則備忘錄的人都能載入該連結。",

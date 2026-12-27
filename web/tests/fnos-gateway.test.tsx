@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FnOSGatewayDialog } from "@/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog";
 import { fnosErrorKey } from "@/hooks/useFnOSGateway";
+import { User_Role } from "@/types/proto/api/user_service_pb";
 
 const request = vi.hoisted(() => vi.fn());
 const links = vi.fn();
-vi.mock("@/hooks/useCurrentUser", () => ({ default: () => ({ name: "users/demo" }) }));
+vi.mock("@/hooks/useCurrentUser", () => ({ default: () => ({ name: "users/demo", role: User_Role.USER }) }));
 vi.mock("@/hooks/useFnOSPhotos", () => ({ fnosFetch: request }));
 vi.mock("@/hooks/useReachability", () => ({ useReachability: () => "online" }));
 vi.mock("@/utils/i18n", async (importOriginal) => ({
@@ -23,6 +24,48 @@ function stubObjectURL() {
     },
   );
 }
+
+test("lets a regular user link from the picker and opens the library without leaving it", async () => {
+  request.mockClear();
+  let bound = false;
+  const code = "0123456789ABCDEF";
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "capabilities") return Response.json({ bound, writable: bound });
+    if (path === "bindings" && init?.method === "POST") {
+      if (init.body !== JSON.stringify({ code })) return new Response(null, { status: 403 });
+      bound = true;
+      return Response.json({});
+    }
+    if (path === "library?offset=0" && bound) return Response.json({ items: [], next: 0 });
+    throw new Error("Unexpected request " + path);
+  });
+  const onClose = vi.fn();
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FnOSGatewayDialog onAdd={vi.fn()} onInsertLinks={links} onClose={onClose} />
+    </QueryClientProvider>,
+  );
+  try {
+    const input = await screen.findByRole("textbox", { name: "fnos.pair" });
+    const submit = screen.getByRole("button", { name: "fnos.bind" });
+    expect(submit).toBeDisabled();
+    expect(request.mock.calls.map(([path]) => path)).toEqual(["capabilities"]);
+    fireEvent.change(input, { target: { value: "0000000000000000" } });
+    fireEvent.click(submit);
+    expect(await screen.findByText("fnos.error-code-invalid")).toBeVisible();
+
+    fireEvent.change(input, { target: { value: code } });
+    fireEvent.click(submit);
+    expect(await screen.findByText("message.no-data")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "fnos.pair" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(request.mock.calls.map(([path]) => path)).toEqual(["capabilities", "bindings", "bindings", "capabilities", "library?offset=0"]);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
 
 test("lists the whole library as one timeline and references a preview-only item", async () => {
   const add = vi.fn();

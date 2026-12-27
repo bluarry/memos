@@ -33,7 +33,6 @@
     "album-source-description": "Where albums and photos are read from.",
     "source-index": "fnOS photos index",
     "source-delegated": "Delegated photo service",
-    "settings-hint": "Link your fnOS account first: Settings → Storage → fnOS NAS.",
     "mode-attachments": "As attachments",
     "mode-links": "As external links",
     "link-hint": "The picture stays on fnOS. Anyone who can open this memo can load the link.",
