@@ -40,11 +40,14 @@ jobs:
           pnpm release
 
       - name: Build image
+        env:
+          APK_MIRROR: ${{ vars.APK_MIRROR || 'https://mirrors.aliyun.com/alpine' }}
         run: |
           VERSION="$(bash scripts/release_version.sh development-version)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           docker build --no-cache \
             --file scripts/Dockerfile \
+            --build-arg "APK_MIRROR=$APK_MIRROR" \
             --build-arg "GOPROXY=https://goproxy.cn,direct" \
             --build-arg "VERSION=$VERSION" \
             --build-arg "COMMIT=${{ github.sha }}" \
