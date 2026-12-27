@@ -1,5 +1,5 @@
 import { fromJson } from "@bufbuild/protobuf";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";
 import type { Translations } from "@/utils/i18n";
 import useCurrentUser from "./useCurrentUser";
@@ -107,17 +107,20 @@ export function useFnOSBinding() {
 // The picker lists every visible image of this fnOS user as one timeline,
 // newest first. Albums and folders stay available from the gateway API for
 // other clients, but the picker does not split by them.
-export function useFnOSLibrary(offset: number) {
+export function useFnOSLibrary() {
   const user = useCurrentUser();
   const capabilities = useFnOSCapabilities();
   const bound = !!capabilities.data?.bound;
-  const library = useQuery({
-    queryKey: ["fnos", user?.name, "gateway", "library", offset],
+  const library = useInfiniteQuery({
+    queryKey: ["fnos", user?.name, "gateway", "library"],
     gcTime: 0,
+    staleTime: Infinity,
     retry: false,
     enabled: bound,
-    queryFn: async ({ signal }): Promise<Page> =>
-      (await request("library?" + new URLSearchParams({ offset: String(offset) }), { signal })).json(),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }): Promise<Page> =>
+      (await request("library?" + new URLSearchParams({ offset: String(pageParam) }), { signal })).json(),
+    getNextPageParam: (page, _pages, offset) => (page.next > offset ? page.next : undefined),
   });
   return { capabilities, library, bound };
 }

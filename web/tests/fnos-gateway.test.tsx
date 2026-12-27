@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FnOSGatewayDialog } from "@/components/MemoEditor/edit/Toolbar/FnOSGatewayDialog";
 import { fnosErrorKey } from "@/hooks/useFnOSGateway";
@@ -23,6 +23,27 @@ function stubObjectURL() {
       static revokeObjectURL = vi.fn();
     },
   );
+}
+
+function stubLibraryObserver() {
+  const observers: LibraryObserver[] = [];
+  class LibraryObserver {
+    constructor(
+      private callback: IntersectionObserverCallback,
+      readonly options?: IntersectionObserverInit,
+    ) {
+      observers.push(this);
+    }
+
+    observe = vi.fn();
+    disconnect = vi.fn();
+
+    intersect(isIntersecting = true) {
+      act(() => this.callback([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", LibraryObserver);
+  return observers;
 }
 
 test("lets a regular user link from the picker and opens the library without leaving it", async () => {
@@ -99,6 +120,110 @@ test("lists the whole library as one timeline and references a preview-only item
     fireEvent.click(screen.getByText("common.add (1)"));
     await waitFor(() => expect(add).toHaveBeenCalledOnce());
     expect(request.mock.calls.some(([path]) => String(path).startsWith("resolve?name=preview.png&ref=photo1"))).toBe(true);
+  } finally {
+    view.unmount();
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("appends library pages at the end of the scroll area and keeps selected photos", async () => {
+  stubObjectURL();
+  const observers = stubLibraryObserver();
+  const secondPage = Promise.withResolvers<Response>();
+  const libraryRequests = vi.fn();
+  const first = { ref: "a", name: "first.jpg" };
+  request.mockImplementation(async (path: string) => {
+    if (path === "capabilities") return Response.json({ bound: true });
+    if (path.startsWith("preview?")) return new Response("image");
+    libraryRequests(path);
+    switch (path) {
+      case "library?offset=0":
+        return Response.json({ items: [first], next: 24 });
+      case "library?offset=24":
+        return secondPage.promise;
+      case "library?offset=48":
+        return Response.json({ items: [], next: 72 });
+      case "library?offset=72":
+        return Response.json({ items: [{ ref: "c", name: "last.jpg" }], next: 0 });
+      default:
+        throw new Error("Unexpected request " + path);
+    }
+  });
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FnOSGatewayDialog onAdd={vi.fn()} onInsertLinks={links} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  try {
+    fireEvent.click(await screen.findByText("first.jpg"));
+    await waitFor(() => expect(observers).toHaveLength(1));
+    expect(observers[0].options?.root).toBe(screen.getByRole("region", { name: "fnos.timeline" }));
+    observers[0].intersect(false);
+    expect(libraryRequests).toHaveBeenCalledOnce();
+    observers[0].intersect();
+    observers[0].intersect();
+    expect(libraryRequests.mock.calls).toEqual([["library?offset=0"], ["library?offset=24"]]);
+
+    secondPage.resolve(Response.json({ items: [first, { ref: "b", name: "middle.jpg" }], next: 48 }));
+    expect(await screen.findByText("middle.jpg")).toBeVisible();
+    expect(screen.getAllByText("first.jpg")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "common.add (1)" })).toBeEnabled();
+    await waitFor(() => expect(observers).toHaveLength(2));
+    observers[1].intersect();
+    await waitFor(() => expect(observers).toHaveLength(3));
+    observers[2].intersect();
+
+    expect(await screen.findByText("last.jpg")).toBeVisible();
+    expect(screen.getByText("first.jpg")).toBeVisible();
+    expect(screen.getByText("middle.jpg")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "common.next" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.previous" })).toBeNull();
+    expect(libraryRequests.mock.calls).toEqual([["library?offset=0"], ["library?offset=24"], ["library?offset=48"], ["library?offset=72"]]);
+    expect(observers).toHaveLength(3);
+  } finally {
+    view.unmount();
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("retries only the failed next page without clearing earlier pages", async () => {
+  stubObjectURL();
+  const observers = stubLibraryObserver();
+  const libraryRequests = vi.fn();
+  let failed = false;
+  request.mockImplementation(async (path: string) => {
+    if (path === "capabilities") return Response.json({ bound: true });
+    if (path.startsWith("preview?")) return new Response("image");
+    libraryRequests(path);
+    if (path === "library?offset=0") return Response.json({ items: [{ ref: "a", name: "first.jpg" }], next: 24 });
+    if (path === "library?offset=24") {
+      if (failed) return Response.json({ items: [{ ref: "b", name: "second.jpg" }], next: 24 });
+      failed = true;
+      return new Response(null, { status: 503 });
+    }
+    throw new Error("Unexpected request " + path);
+  });
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FnOSGatewayDialog onAdd={vi.fn()} onInsertLinks={links} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  try {
+    fireEvent.click(await screen.findByText("first.jpg"));
+    await waitFor(() => expect(observers).toHaveLength(1));
+    observers[0].intersect();
+    const retry = await screen.findByRole("button", { name: "common.retry" });
+    expect(screen.getByText("first.jpg")).toBeVisible();
+    expect(libraryRequests).toHaveBeenCalledTimes(2);
+    fireEvent.click(retry);
+    expect(await screen.findByText("second.jpg")).toBeVisible();
+    expect(screen.getByRole("button", { name: "common.add (1)" })).toBeEnabled();
+    expect(libraryRequests.mock.calls).toEqual([["library?offset=0"], ["library?offset=24"], ["library?offset=24"]]);
+    expect(observers).toHaveLength(1);
   } finally {
     view.unmount();
     client.clear();

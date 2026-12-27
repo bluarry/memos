@@ -1,7 +1,7 @@
 import { Button, Dialog, Field, Input, Spinner } from "@usememos/ui";
 import { CheckIcon, ImageOffIcon, UploadIcon } from "lucide-react";
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
   fnosErrorKey,
@@ -108,15 +108,44 @@ export function FnOSGatewayDialog({
 }) {
   const t = useTranslate();
   const online = useReachability() === "online";
-  const [pages, setPages] = useState([0]);
   const [chosen, setChosen] = useState<GatewayItem[]>([]);
   const [mode, setMode] = useState<"attachments" | "links">("attachments");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
-  const { capabilities, library, bound } = useFnOSLibrary(pages.at(-1) ?? 0);
+  const libraryScroll = useRef<HTMLDivElement>(null);
+  const libraryEnd = useRef<HTMLDivElement>(null);
+  const { capabilities, library, bound } = useFnOSLibrary();
+  const { data, fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = library;
+  // A changing library can return the same item on adjacent offset pages.
+  const items = useMemo(() => {
+    const byRef = new Map<string, GatewayItem>();
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items) byRef.set(item.ref, item);
+    }
+    return Array.from(byRef.values());
+  }, [data]);
   const needsPairing = !capabilities.isError && capabilities.data?.bound === false;
   const pending = busy || uploading;
+  const nextOffset = hasNextPage && data?.pages.at(-1)?.next;
+  const observeEnd = bound && online && !pending && !isFetching && !library.isError;
+  const supportsObserver = typeof IntersectionObserver !== "undefined";
+  useEffect(() => {
+    const root = libraryScroll.current;
+    const end = libraryEnd.current;
+    if (!supportsObserver || !observeEnd || !nextOffset || !root || !end) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        void fetchNextPage({ cancelRefetch: false });
+      },
+      { root, rootMargin: "0px 0px 160px" },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [fetchNextPage, nextOffset, observeEnd, supportsObserver]);
   const canLink = capabilities.data?.direct === true;
   const error = (cause?: unknown) => showErrorToast(`fnOS · ${t(cause ? fnosErrorKey(cause) : "fnos.error-item")}`);
   const confirm = async () => {
@@ -185,7 +214,11 @@ export function FnOSGatewayDialog({
   };
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !pending && onClose()}>
-      <Dialog.Popup style={{ "--mu-dialog-width": "min(80rem, 92vw)" } as CSSProperties} closeLabel={t("common.close")}>
+      <Dialog.Popup
+        className="max-h-[calc(100dvh-3rem)]"
+        style={{ "--mu-dialog-width": "min(80rem, 92vw)" } as CSSProperties}
+        closeLabel={t("common.close")}
+      >
         <Dialog.Title>{t("fnos.title")}</Dialog.Title>
         <Dialog.Description>{t(needsPairing ? "fnos.account-unlinked" : "fnos.timeline")}</Dialog.Description>
         {capabilities.isLoading && <Spinner label={t("editor.blocks.loading")} />}
@@ -201,7 +234,7 @@ export function FnOSGatewayDialog({
         {bound && (
           <>
             {library.isLoading && <Spinner label={t("editor.blocks.loading")} />}
-            {library.isError && (
+            {library.isError && !isFetchNextPageError && (
               <div role="alert" className="flex items-center gap-2">
                 <span className="mu-body">{t(fnosErrorKey(library.error))}</span>
                 <Button variant="neutral" onClick={() => library.refetch()}>
@@ -209,9 +242,14 @@ export function FnOSGatewayDialog({
                 </Button>
               </div>
             )}
-            <div className="my-2 max-h-[70vh] overflow-y-auto">
+            <div
+              ref={libraryScroll}
+              role="region"
+              aria-label={t("fnos.timeline")}
+              className="my-2 max-h-[70dvh] min-h-0 overflow-y-auto overscroll-contain"
+            >
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
-                {library.data?.items.map((item) => {
+                {items.map((item) => {
                   const active = chosen.some((x) => x.ref === item.ref);
                   return (
                     <button
@@ -234,9 +272,33 @@ export function FnOSGatewayDialog({
                   );
                 })}
               </div>
-              {library.data?.items.length === 0 && <p className="mu-body text-mu-text-secondary">{t("message.no-data")}</p>}
+              {data && !items.length && !hasNextPage && !library.isError && (
+                <p className="mu-body text-mu-text-secondary">{t("message.no-data")}</p>
+              )}
+              {hasNextPage && <div ref={libraryEnd} aria-hidden="true" className="h-px" />}
+              {library.isFetchingNextPage && (
+                <div className="flex justify-center py-2">
+                  <Spinner label={t("editor.blocks.loading")} />
+                </div>
+              )}
+              {(isFetchNextPageError || (!supportsObserver && hasNextPage && !library.isFetchingNextPage)) && (
+                <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+                  {isFetchNextPageError && (
+                    <span role="alert" className="mu-body">
+                      {t(fnosErrorKey(library.error))}
+                    </span>
+                  )}
+                  <Button
+                    variant="neutral"
+                    disabled={pending || !online || isFetching}
+                    onClick={() => fetchNextPage({ cancelRefetch: false })}
+                  >
+                    {t(isFetchNextPageError ? "common.retry" : "memo.load-more")}
+                  </Button>
+                </div>
+              )}
             </div>
-            <Dialog.Footer>
+            <Dialog.Footer className="shrink-0">
               <div className="flex flex-wrap items-center gap-1">
                 <Button variant={mode === "attachments" ? "primary" : "neutral"} disabled={pending} onClick={() => setMode("attachments")}>
                   {t("fnos.mode-attachments")}
@@ -264,20 +326,6 @@ export function FnOSGatewayDialog({
                   </>
                 )}
               </div>
-              {(pages.length > 1 || !!library.data?.next) && (
-                <>
-                  <Button variant="neutral" disabled={pending || pages.length <= 1} onClick={() => setPages(pages.slice(0, -1))}>
-                    {t("common.previous")}
-                  </Button>
-                  <Button
-                    variant="neutral"
-                    disabled={pending || !library.data?.next}
-                    onClick={() => library.data?.next && setPages([...pages, library.data.next])}
-                  >
-                    {t("common.next")}
-                  </Button>
-                </>
-              )}
               <Button variant="primary" disabled={pending || !online || !chosen.length} onClick={confirm}>
                 {t("common.add")} ({chosen.length})
               </Button>

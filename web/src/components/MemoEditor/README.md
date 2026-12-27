@@ -62,7 +62,7 @@ picker for posts and comments. Linking the fnOS account happens once, in **Setti
 never asks for a pairing code. Uploads are no longer part of it either: **plus → attachment** follows the instance's
 default storage, which can be the fnOS gateway.
 
-- **Select existing photos.** One timeline of every visible image, newest first, with paging and previews;
+- **Select existing photos.** One timeline of every visible image, newest first, with previews and automatic paging as you scroll;
   no album or folder tabs. The timeline and the whole library come from the fnOS photos index; a preview-only item
   stays a preview.
 - **Insert as attachments or external links.** *As attachments* registers an attachment reference per item, in
