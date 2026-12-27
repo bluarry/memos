@@ -31,7 +31,14 @@ jobs:
           echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
 
       - name: Install pnpm
-        run: npm install --global pnpm@11.0.1
+        env:
+          NPM_REGISTRY: ${{ vars.NPM_REGISTRY || 'https://registry.npmmirror.com' }}
+        run: |
+          npm_fetch_options=(--fetch-retries=2 --fetch-retry-mintimeout=2000 --fetch-retry-maxtimeout=10000 --fetch-timeout=30000)
+          if ! npm install --global --registry "$NPM_REGISTRY" "${npm_fetch_options[@]}" pnpm@11.0.1; then
+            echo "Retrying pnpm installation with the official npm registry."
+            npm install --global --registry https://registry.npmjs.org "${npm_fetch_options[@]}" pnpm@11.0.1
+          fi
 
       - name: Build embedded web
         working-directory: web
