@@ -171,14 +171,14 @@ func (s *FileServerService) serveAttachmentFile(w http.ResponseWriter, r *http.R
 		return &httphandler.Error{Code: http.StatusNotFound, Message: "attachment not found"}
 	}
 
-	readClass, err := s.checkAttachmentPermission(ctx, r, attachment)
+	permission, err := s.checkAttachmentPermission(ctx, r, attachment)
 	if err != nil {
 		return err
 	}
 	if attachment.StorageType == storepb.AttachmentStorageType_FNOS {
-		return s.serveFnOSObject(w, r, attachment)
+		return s.serveFnOSObject(w, r, attachment, permission.useFnOSCreator)
 	}
-	if readClass == access.MemoReadClassPublic {
+	if permission.readClass == access.MemoReadClassPublic {
 		w.Header().Set("Cache-Control", publicAttachmentCacheControl)
 	}
 	// External attachments carry no blob; their reference is the upstream URL
@@ -722,41 +722,50 @@ func (s *FileServerService) getMotionPath(attachment *store.Attachment) (string,
 // Authentication & Authorization
 // =============================================================================
 
+type attachmentReadPermission struct {
+	readClass      access.MemoReadClass
+	useFnOSCreator bool
+}
+
 // checkAttachmentPermission verifies the user has permission to access the attachment.
-func (s *FileServerService) checkAttachmentPermission(ctx context.Context, r *http.Request, attachment *store.Attachment) (access.MemoReadClass, error) {
+func (s *FileServerService) checkAttachmentPermission(ctx context.Context, r *http.Request, attachment *store.Attachment) (attachmentReadPermission, error) {
 	// For unlinked attachments, only the creator or an admin can access, as in
 	// the API's GetAttachment.
 	if attachment.MemoID == nil {
 		user, err := s.getCurrentUser(ctx, r)
 		if err != nil {
-			return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get current user", Cause: err}
+			return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get current user", Cause: err}
 		}
 		if user == nil {
-			return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusUnauthorized, Message: "unauthorized access"}
+			return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusUnauthorized, Message: "unauthorized access"}
 		}
 		if !access.CanManageAttachment(user, attachment) {
-			return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusForbidden, Message: "forbidden access"}
+			return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusForbidden, Message: "forbidden access"}
 		}
-		return access.MemoReadClassPrivate, nil
+		return attachmentReadPermission{}, nil
 	}
 
 	memo, err := s.Store.GetMemo(ctx, &store.FindMemo{ID: attachment.MemoID})
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to find memo", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to find memo", Cause: err}
 	}
 	if memo == nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusNotFound, Message: "memo not found"}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusNotFound, Message: "memo not found"}
 	}
+	// Only published attachments can be streamed on behalf of their creator.
+	// The gateway handler still requires an active viewer, even on public memos.
+	permission := attachmentReadPermission{useFnOSCreator: memo.RowStatus == store.Normal &&
+		(memo.Visibility == store.Public || memo.Visibility == store.Protected || memo.Visibility == store.SpaceAudience)}
 
 	allowAnonymous, err := s.Store.AllowsAnonymousAccess(ctx)
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get instance access policy", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get instance access policy", Cause: err}
 	}
 	var sharedMemoID *int32
 	if shareToken := r.URL.Query().Get("share_token"); shareToken != "" {
 		ms, err := s.Store.GetMemoShare(ctx, &store.FindMemoShare{UID: &shareToken})
 		if err != nil {
-			return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get memo share", Cause: err}
+			return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get memo share", Cause: err}
 		}
 		if ms != nil && !isMemoShareExpired(ms) {
 			sharedMemoID = &ms.MemoID
@@ -765,37 +774,39 @@ func (s *FileServerService) checkAttachmentPermission(ctx context.Context, r *ht
 
 	facts, err := access.ResolveMemoReadFacts(ctx, s.Store, memo)
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to resolve memo access", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to resolve memo access", Cause: err}
 	}
 	// Public and exact share-token reads do not depend on browser credentials.
 	// Decide those first so an expired cookie cannot turn an otherwise valid
 	// anonymous file request into a server error.
 	anonymousContext, err := facts.WithViewer(ctx, s.Store, nil, allowAnonymous, sharedMemoID)
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to resolve memo access", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to resolve memo access", Cause: err}
 	}
 	if anonymousDecision := access.CheckMemoReadContext(anonymousContext); anonymousDecision.Allowed() {
-		return anonymousDecision.Class, nil
+		permission.readClass = anonymousDecision.Class
+		return permission, nil
 	}
 
 	user, err := s.getCurrentUser(ctx, r)
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get current user", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to get current user", Cause: err}
 	}
 	readContext, err := facts.WithViewer(ctx, s.Store, user, allowAnonymous, sharedMemoID)
 	if err != nil {
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to find space membership", Cause: err}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusInternalServerError, Message: "failed to find space membership", Cause: err}
 	}
 	decision := access.CheckMemoReadContext(readContext)
 	switch decision.Denial {
 	case access.MemoReadDenialNone:
-		return decision.Class, nil
+		permission.readClass = decision.Class
+		return permission, nil
 	case access.MemoReadDenialNotFound:
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusNotFound, Message: "memo not found"}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusNotFound, Message: "memo not found"}
 	case access.MemoReadDenialUnauthenticated:
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusUnauthorized, Message: "unauthorized access"}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusUnauthorized, Message: "unauthorized access"}
 	default:
-		return access.MemoReadClassPrivate, &httphandler.Error{Code: http.StatusForbidden, Message: "forbidden access"}
+		return attachmentReadPermission{}, &httphandler.Error{Code: http.StatusForbidden, Message: "forbidden access"}
 	}
 }
 

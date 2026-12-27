@@ -204,12 +204,14 @@ func gatewayError(code int) error {
 	return &httphandler.Error{Code: code, Message: "fnOS resource unavailable"}
 }
 
-func (s *FileServerService) serveFnOSObject(w http.ResponseWriter, r *http.Request, a *store.Attachment) error {
+// serveFnOSObject streams one stored reference after the attachment permission check.
+func (s *FileServerService) serveFnOSObject(w http.ResponseWriter, r *http.Request, a *store.Attachment, useCreator bool) error {
 	setSecurityHeaders(w)
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-FnOS-Storage", "1")
-	user, err := s.getCurrentUser(r.Context(), r)
-	if err != nil || !access.IsActiveUser(user) {
+	ctx := r.Context()
+	viewer, err := s.getCurrentUser(ctx, r)
+	if err != nil || !access.IsActiveUser(viewer) {
 		return fnosNotConfigured()
 	}
 	q := url.Values{"ref": {a.Reference}}
@@ -219,7 +221,19 @@ func (s *FileServerService) serveFnOSObject(w http.ResponseWriter, r *http.Reque
 	if r.URL.Query().Get("motion") == "true" {
 		return fnosNotConfigured()
 	}
-	resp, err := fnos.Request(r.Context(), s.Profile.Data, fnos.Subject(user.ID, user.CreatedTs), r.Method, "content", q, nil, r.Header)
+	// Publishing an attachment shares that object, not the creator's NAS
+	// library. The gateway still rechecks the creator's access to the source.
+	source := viewer
+	if useCreator && viewer.ID != a.CreatorID {
+		source, err = s.Store.GetUser(ctx, &store.FindUser{ID: &a.CreatorID})
+		if err != nil {
+			return &httphandler.Error{Code: 500, Message: "fnOS resource unavailable", Cause: err}
+		}
+		if !access.IsActiveUser(source) {
+			return gatewayError(http.StatusNotFound)
+		}
+	}
+	resp, err := fnos.Request(ctx, s.Profile.Data, fnos.Subject(source.ID, source.CreatedTs), r.Method, "content", q, nil, r.Header)
 	if err != nil {
 		return &httphandler.Error{Code: 503, Message: "fnOS resource unavailable", Cause: err}
 	}

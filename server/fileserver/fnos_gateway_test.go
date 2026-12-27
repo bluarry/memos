@@ -266,3 +266,96 @@ func TestFnOSGatewayHTTPModeLifecycle(t *testing.T) {
 	revoked.Store(true)
 	require.Equal(t, 403, send("GET", "/file/attachments/"+uid, "").Code)
 }
+
+func TestFnOSPublishedAttachmentUsesCreatorBinding(t *testing.T) {
+	ctx := t.Context()
+	svc, fs, stores, cleanup := newShareAttachmentTestServices(ctx, t)
+	defer cleanup()
+	creator, err := stores.CreateUser(ctx, &store.User{Username: "fnos-attachment-creator", Role: store.RoleAdmin})
+	require.NoError(t, err)
+	author, err := stores.CreateUser(ctx, &store.User{Username: "fnos-memo-author", Role: store.RoleUser})
+	require.NoError(t, err)
+	viewer, err := stores.CreateUser(ctx, &store.User{Username: "fnos-memo-viewer", Role: store.RoleUser})
+	require.NoError(t, err)
+	viewerCookie := newRefreshTokenCookie(ctx, t, stores, viewer.ID, svc.Secret)
+
+	httpKey := strings.Repeat("ab", 32)
+	t.Setenv("MEMOS_FNOS_GATEWAY_TLS", "")
+	t.Setenv("MEMOS_FNOS_GATEWAY_HTTP_KEY", httpKey)
+	ref := strings.Repeat("c", 64)
+	var requests atomic.Int32
+	var revoked atomic.Bool
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Header.Get("Authorization") != "Bearer "+httpKey ||
+			r.Header.Get("X-App-Subject") != fnos.Subject(creator.ID, creator.CreatedTs) || revoked.Load() {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.URL.Path != "/v1/content" || r.URL.Query().Get("ref") != ref {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		if r.URL.Query().Get("thumbnail") == "true" {
+			_, _ = io.WriteString(w, "thumbnail")
+			return
+		}
+		_, _ = io.WriteString(w, "original")
+	}))
+	defer gateway.Close()
+	require.NoError(t, os.WriteFile(fnos.AddressPath(fs.Profile.Data), []byte(gateway.URL), 0600))
+
+	// The memo author and attachment creator can differ (an admin can bind
+	// their own attachment to another user's memo).
+	memo, err := stores.CreateMemo(ctx, &store.Memo{UID: "fnos-published-memo", CreatorID: author.ID, Visibility: store.Public})
+	require.NoError(t, err)
+	attachment, err := stores.CreateAttachment(ctx, &store.Attachment{
+		UID: "fnos-shared-photo", CreatorID: creator.ID, MemoID: &memo.ID, Filename: "photo.jpg", Type: "image/jpeg",
+		StorageType: storepb.AttachmentStorageType_FNOS, Reference: ref,
+	})
+	require.NoError(t, err)
+	share, err := stores.CreateMemoShare(ctx, &store.MemoShare{UID: "fnos-test-share", MemoID: memo.ID, CreatorID: author.ID})
+	require.NoError(t, err)
+	unlinked, err := stores.CreateAttachment(ctx, &store.Attachment{
+		UID: "fnos-unlinked-photo", CreatorID: creator.ID, Filename: "unlinked.jpg", Type: "image/jpeg",
+		StorageType: storepb.AttachmentStorageType_FNOS, Reference: ref,
+	})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	fs.RegisterRoutes(mux, http.NotFoundHandler())
+	get := func(uid, query string, signedIn bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "/file/attachments/"+uid+query, nil)
+		if signedIn {
+			r.AddCookie(viewerCookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	for _, tc := range []struct{ query, body string }{{"", "original"}, {"?thumbnail=true", "thumbnail"}} {
+		w := get(attachment.UID, tc.query, true)
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Equal(t, tc.body, w.Body.String())
+		require.Equal(t, privateAttachmentCacheControl, w.Header().Get("Cache-Control"))
+	}
+	before := requests.Load()
+	require.Equal(t, http.StatusNotFound, get(attachment.UID, "", false).Code)
+	require.Equal(t, before, requests.Load())
+	protected := store.Protected
+	require.NoError(t, stores.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, Visibility: &protected}))
+	require.Equal(t, http.StatusOK, get(attachment.UID, "", true).Code)
+	revoked.Store(true)
+	require.Equal(t, http.StatusForbidden, get(attachment.UID, "", true).Code)
+	revoked.Store(false)
+
+	before = requests.Load()
+	require.Equal(t, http.StatusNotFound, get(attachment.UID, "?share_token="+share.UID, false).Code)
+	require.Equal(t, http.StatusForbidden, get(unlinked.UID, "", true).Code)
+	private := store.Private
+	require.NoError(t, stores.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, Visibility: &private}))
+	require.Equal(t, http.StatusForbidden, get(attachment.UID, "", true).Code)
+	require.Equal(t, before, requests.Load(), "denied requests must not reach the gateway")
+	// A signed-in holder of a private memo share keeps the old NAS checks.
+	require.Equal(t, http.StatusForbidden, get(attachment.UID, "?share_token="+share.UID, true).Code)
+}

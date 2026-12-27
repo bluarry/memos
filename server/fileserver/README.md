@@ -28,8 +28,10 @@ Attachment access follows memo visibility, evaluated by `core/access.CheckMemoRe
 - Valid `share_token`: grants access to that memo's attachments
 - Unlinked attachment (no memo): creator or admin only
 
-An `FNOS` attachment also requires an active, signed-in Memos user with a gateway binding and current access to the
-source. A public memo or a share link alone cannot grant access to the file. This applies to thumbnails too.
+An `FNOS` attachment also requires an active, signed-in Memos viewer. For a normal public, protected, or Space-audience
+memo, an authorized viewer can read the attached object without a gateway binding. The attachment creator must still
+have a valid binding and access to the source. Private or archived memos and unlinked attachments still use the
+viewer's own binding and source access. A share link alone cannot grant access to the file. This applies to thumbnails too.
 
 Avatars are public on instances that allow anonymous access; private instances require authentication.
 
@@ -99,7 +101,9 @@ media processing. The gateway publishes the file in the user's default directory
 to the instance's lower limits and quotas. A failed gateway operation does not fall back to database, local or S3
 storage. Existing attachments keep their recorded storage type.
 
-After the memo permission check, [the gateway handler](fnos_gateway.go) reads the object as the current viewer.
+After the memo permission check, [the gateway handler](fnos_gateway.go) reads only the stored object, using the
+attachment creator's binding for published attachments as described above. Browsing, previewing picker selections,
+and uploading still use the current user's binding.
 It forwards range requests, uses gateway thumbnails and sets `Cache-Control: private, no-store` and
 `X-FnOS-Storage: 1`. The normal thumbnail cache and motion clip extraction below do not apply. Revocation or file
 changes can invalidate an existing reference. Deleting a Memos attachment leaves the source file in place.

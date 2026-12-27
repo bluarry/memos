@@ -108,7 +108,7 @@ go run -buildvcs=true ./cmd/memos --driver sqlite --data "$fnosData" --addr 127.
 | EX1 | 用管理员 A 访问 `/file/users/B/export`（及 `/file/users/A/export`）导出包含 `FNOS` 附件的笔记 | 导出的 ZIP 可正常解压并通过完整校验；B 独有且 A 无权读取的飞牛附件在清单中标记 `unavailableReason`，不会导致 ZIP 截断损坏 |
 | I3 | 在测试机停止、启动或覆盖安装 FPK，并另测断网状态下在 Memos 新建带附件的笔记 | 重启/覆盖升级后 `http.keys` 与 `TRIM_PKGVAR` 中的绑定、目录映射保留；断网时带新附件的笔记不会把文件字节写入本地 IndexedDB outbox |
 | 存储核对 | 在测试 SQLite 检查本轮新增的附件记录 | `storage_type=FNOS`，`blob_bytes=0`，引用长度为 64 个十六进制字符。对照下面的明细查询核对 |
-| G1 | B 在 A 的共享动态中分别用「已有目录图片」和「上传到飞牛」发评论，其中一条只含附件。A、B 各刷新一次 | 评论在原文下。上传仅写 B 的默认目录。B 能读自己有权读取的附件，A 的查看结果取决于该文件对 A 的权限 |
+| G1 | B 在 A 的共享动态中分别用「已有目录图片」和「上传到飞牛」发正常发布的评论，其中一条只含附件。A、B 各刷新一次 | 评论在原文下。上传仅写 B 的默认目录。A 有评论查看权时也能读取附件，无需对 B 的源文件有飞牛权限。撤销 B 的授权后，新请求无法读取 |
 
 用 SQLite 工具只读打开本轮的 `sqlite/memos_prod.db`，执行下列查询。`hex_only=1` 表示引用只含十六进制字符，查询结果不会打印引用值。
 
